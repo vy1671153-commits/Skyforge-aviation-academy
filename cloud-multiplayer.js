@@ -3,10 +3,10 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChang
 import { getFirestore, collection, doc, getDoc, setDoc, onSnapshot, query, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 const $=s=>document.querySelector(s);
-let app,auth,db,user=null,room=null,roomUnsub=null,boardUnsub=null,cloudProfile={name:"Pilot",rank:"CADET PILOT"};
+let app,auth,db,user=null,room=null,roomUnsub=null,boardUnsub=null,authReady=Promise.resolve(null),cloudProfile={name:"Pilot",rank:"CADET PILOT"};
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const ready=()=>firebaseConfig.apiKey&&!firebaseConfig.apiKey.startsWith("PASTE_")&&firebaseConfig.projectId!=="YOUR_PROJECT_ID"&&firebaseConfig.appId!=="YOUR_FIREBASE_WEB_APP_ID";
-function init(){if(!ready())throw new Error("Firebase is not configured yet. Add your Firebase Web App settings to firebase-config.js.");if(!app){app=getApps()[0]||initializeApp(firebaseConfig);auth=getAuth(app);db=getFirestore(app);onAuthStateChanged(auth,u=>{user=u;renderAuthState()})}return {auth,db}}
+function init(){if(!ready())throw new Error("Firebase is not configured yet. Add your Firebase Web App settings to firebase-config.js.");if(!app){app=getApps()[0]||initializeApp(firebaseConfig);auth=getAuth(app);db=getFirestore(app);authReady=new Promise(resolve=>onAuthStateChanged(auth,u=>{user=u;renderAuthState();resolve(u)}))}return {auth,db}}
 function renderAuthState(){const el=document.querySelector("#sfCloudAuthState");if(el)el.textContent=user?"Signed in as "+(user.displayName||user.email):"Not signed in"}
 function setStatus(s){const el=document.querySelector("#sfCloudStatus");if(el)el.textContent=s}
 function playerRef(code,uid=user.uid){return doc(db,"rooms",code,"players",uid)}
@@ -32,3 +32,7 @@ export async function showCloudHub(openScreen,toast,profile,rank){
  window.__skyforgeCloudProfile=async p=>{cloudProfile={...cloudProfile,...p}};
  window.__skyforgeCloudSubmitFlight=async payload=>{if(!user||!db)return;const id=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);await setDoc(doc(db,"flightSubmissions",user.uid,"records",id),{...payload,submittedAt:serverTimestamp()})};
 }
+
+window.__skyforgeCloudProfile=async p=>{cloudProfile={...cloudProfile,...p}};
+window.__skyforgeCloudPublishTelemetry=async telemetry=>{if(!room||!ready())return;try{init();await authReady;if(user)await setDoc(playerRef(room),{displayName:cloudProfile.name,rank:cloudProfile.rank,online:true,updatedAt:serverTimestamp(),telemetry},{merge:true})}catch(e){setStatus("Telemetry sync error: "+e.message)}};
+window.__skyforgeCloudSubmitFlight=async payload=>{if(!ready())return;try{init();await authReady;if(!user)return;const id=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);await setDoc(doc(db,"flightSubmissions",user.uid,"records",id),{...payload,submittedAt:serverTimestamp()})}catch(e){setStatus("Cloud score upload failed: "+e.message)}};
