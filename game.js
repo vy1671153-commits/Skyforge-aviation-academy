@@ -135,10 +135,9 @@ function renderFlight(){const mode=flight.mode;const label={routine:"ROUTINE FLI
 function bindHold(){ $$("[data-hold]").forEach(b=>{const k=b.dataset.hold;const on=e=>{e.preventDefault();held[k]=true;b.classList.add("held")};const off=e=>{e.preventDefault();held[k]=false;b.classList.remove("held")};b.addEventListener("pointerdown",on);["pointerup","pointercancel","pointerleave"].forEach(ev=>b.addEventListener(ev,off))})}
 function fireTrainingAmmo(kind){
  if(!flight||flight.mode!=="airstrike"){toast("Unlimited practice ammunition is available in the fictional Airstrike Challenge.");return}
- const target=sim?.targets?.find(t=>!t.userData.hit);
- if(!target){toast("All training drones are already tagged.");return}
- target.userData.hit=true;target.material.color.set(0x64df9a);flight.targets++;flight.score+=kind==="missile"?250:100;
- toast((kind==="missile"?"Practice missile":"Practice rounds")+" tagged a training drone · unlimited supply");
+ const target=sim?.targets?.find(t=>!t.userData.hit);if(!target||!sim?.scene||!sim?.jet){toast("All training drones are already tagged.");return}
+ const origin=sim.jet.position.clone().add(new THREE.Vector3(0,0,-1.4)),destination=target.position.clone(),shot=new THREE.Mesh(new THREE.SphereGeometry(kind==="missile"?.22:.09,8,8),new THREE.MeshBasicMaterial({color:kind==="missile"?0xffb65e:0x5bdeeb}));shot.position.copy(origin);sim.scene.add(shot);const start=performance.now();
+ const animate=()=>{if(!sim?.scene){return}const t=Math.min(1,(performance.now()-start)/420);shot.position.lerpVectors(origin,destination,t);if(t<1){requestAnimationFrame(animate);return}sim.scene.remove(shot);target.userData.hit=true;target.material.color.set(0x64df9a);flight.targets++;flight.score+=kind==="missile"?250:100;toast((kind==="missile"?"Practice missile":"Practice rounds")+" tagged a training drone · unlimited supply")};requestAnimationFrame(animate);
 }
 function bindFlightControls(){
  bindHold();$("#throttle").oninput=e=>{flight.throttle=Number(e.target.value)/100};
