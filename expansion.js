@@ -1,4 +1,4 @@
-/* SKYFORGE additive expansion pack. Existing game.js and save data remain intact. */
+import { showCloudHub } from "./cloud-multiplayer.js";\n/* SKYFORGE additive expansion pack. Existing game.js and save data remain intact. */
 (()=>{
 "use strict";
 const PROFILE_KEY="skyforge-identity-v1", REC_KEY="skyforge-flight-recorder-v1";
@@ -19,7 +19,7 @@ const ranks=[
 ];
 const rankNow=()=>{const s=base();let r=ranks[0];for(const x of ranks)if((Number(s.xp)||0)>=x[1])r=x;return r};
 const records=()=>read(REC_KEY,[]);
-const saveProfile=()=>localStorage.setItem(PROFILE_KEY,JSON.stringify(profile));
+const saveProfile=()=>{localStorage.setItem(PROFILE_KEY,JSON.stringify(profile));window.__skyforgeCloudProfile?.({name:profile.name||"Pilot",rank:rankNow()[0]})};
 const toast=m=>{const t=$("#toast");if(t){t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2300)}};
 function identity(){
  const top=$(".top-stats");if(!top)return;
@@ -43,13 +43,13 @@ function openScreen(title,kicker,content){
 function addDashboardCards(){
  const grid=$(".dashboard-grid");if(!grid||$("#sfExpansionCards"))return;
  const wrap=document.createElement("div");wrap.id="sfExpansionCards";wrap.className="sf-card-grid";
- const cards=[["◉","AERODYNAMICS LAB","Experiment with airflow, lift and drag.","lab"],["⌖","MISSION CENTRE","Explore additional flight challenge briefings.","missions"],["✦","SMART INSTRUCTOR","Ask questions and review learning concepts.","instructor"],["▤","FLIGHT RECORDER","Review recorded telemetry and flight history.","recorder"],["★","CAREER & AWARDS","Promotions, achievements and pilot statistics.","career"],["◎","ENVIRONMENT CENTRE","Study weather, visibility and flight conditions.","environment"]];
+ const cards=[["◉","AERODYNAMICS LAB","Experiment with airflow, lift and drag.","lab"],["⌖","MISSION CENTRE","Explore additional flight challenge briefings.","missions"],["✦","SMART INSTRUCTOR","Ask questions and review learning concepts.","instructor"],["▤","FLIGHT RECORDER","Review recorded telemetry and flight history.","recorder"],["★","CAREER & AWARDS","Promotions, achievements and pilot statistics.","career"],["◎","ENVIRONMENT CENTRE","Study weather, visibility and flight conditions.","environment"],["⌘","SQUADRON NETWORK","Google sign-in, live multiplayer rooms and global leaderboard.","cloud"]];
  wrap.innerHTML=cards.map(c=>'<button class="sf-card" data-sf="'+c[3]+'"><span>'+c[0]+'</span><b>'+c[1]+'</b><small>'+c[2]+'</small></button>').join("");
  grid.insertAdjacentElement("afterend",wrap);
  wrap.addEventListener("click",e=>{const b=e.target.closest("[data-sf]");if(b)route(b.dataset.sf)});
 }
-function route(name){({lab,missions:missionCentre,instructor,recorder,career,environment:environmentCentre,editName}[name]||(()=>{}))()}
-function editName(){
+function route(name){({lab,missions:missionCentre,instructor,recorder,career,environment:environmentCentre,cloud:cloudHub,editName}[name]||(()=>{}))()}
+function cloudHub(){showCloudHub(openScreen,toast,profile,rankNow())}\nfunction editName(){
  const current=esc(profile.name||"");openScreen("PILOT IDENTITY","PERSONNEL / PROFILE MANAGEMENT",'<section class="sf-panel"><label>PLAYER NAME</label><input id="sfEditName" maxlength="24" value="'+current+'"><p>Your rank is calculated from your SKYFORGE XP and appears before your name.</p><button class="sf-primary" id="sfUpdateName">SAVE IDENTITY</button></section>');
  $("#sfUpdateName").onclick=()=>{const v=$("#sfEditName").value.trim().replace(/\s+/g," ");if(v.length<2){toast("Enter at least 2 characters.");return}profile.name=v;saveProfile();identity();toast("Pilot identity updated.");career()};
 }
@@ -94,11 +94,11 @@ function environmentCentre(){
 let recorderTimer=null,flightSamples=[],wasFlying=false;
 function startRecorder(){
  if(recorderTimer)return;flightSamples=[];wasFlying=true;
- recorderTimer=setInterval(()=>{if(!$("#sim3d"))return;const get=id=>$("#"+id)?.textContent||"";flightSamples.push({t:Date.now(),alt:get("hudAlt"),agl:get("hudAgl"),speed:get("hudSpeed"),heading:get("hudHeading"),mach:get("hudMach"),vs:get("hudVS"),g:get("gForce"),aoa:get("aoa"),pitch:get("pitchVal"),roll:get("rollVal")});if(flightSamples.length>500)flightSamples.shift()},500);
+ recorderTimer=setInterval(()=>{if(!$("#sim3d"))return;const get=id=>$("#"+id)?.textContent||"";flightSamples.push({t:Date.now(),alt:get("hudAlt"),agl:get("hudAgl"),speed:get("hudSpeed"),heading:get("hudHeading"),mach:get("hudMach"),vs:get("hudVS"),g:get("gForce"),aoa:get("aoa"),pitch:get("pitchVal"),roll:get("rollVal")});if(flightSamples.length>500)flightSamples.shift();if(flightSamples.length%6===0)window.__skyforgeCloudPublishTelemetry?.({altitude:get("hudAlt"),speed:get("hudSpeed"),heading:get("hudHeading"),mach:get("hudMach"),agl:get("hudAgl")})},500);
 }
 function stopRecorder(){
  if(recorderTimer){clearInterval(recorderTimer);recorderTimer=null}
- if(wasFlying&&flightSamples.length){const list=records();list.unshift({date:new Date().toISOString(),pilot:profile.name,points:flightSamples.slice(),samples:flightSamples.length});localStorage.setItem(REC_KEY,JSON.stringify(list.slice(0,20)));wasFlying=false}
+ if(wasFlying&&flightSamples.length){const list=records();list.unshift({date:new Date().toISOString(),pilot:profile.name,points:flightSamples.slice(),samples:flightSamples.length});localStorage.setItem(REC_KEY,JSON.stringify(list.slice(0,20)));const parse=v=>Number(String(v??"0").replace(/,/g,""))||0;const points=flightSamples.map(p=>({t:p.t,alt:parse(p.agl),speed:parse(p.speed)}));const durationSeconds=points.length>1?(points.at(-1).t-points[0].t)/1000:0;const last=points.at(-1)||{};window.__skyforgeCloudSubmitFlight?.({displayName:profile.name||"Pilot",rank:rankNow()[0],durationSeconds,safeLanding:last.alt<25&&last.speed<170,points}).catch?.(e=>toast("Cloud score upload failed: "+e.message));wasFlying=false}
  flightSamples=[];
 }
 function recorder(){
