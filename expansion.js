@@ -118,8 +118,8 @@ function addHorizon(){
  window.__sfHorizonTimer=setInterval(()=>{if(!canvas.isConnected){clearInterval(window.__sfHorizonTimer);return}const pitch=parseFloat($("#pitchVal")?.textContent)||0,roll=parseFloat($("#rollVal")?.textContent)||0,w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);ctx.save();ctx.beginPath();ctx.arc(w/2,h/2,48,0,Math.PI*2);ctx.clip();ctx.translate(w/2,h/2);ctx.rotate(-roll*Math.PI/180);ctx.translate(0,pitch*1.7);ctx.fillStyle="#397fa0";ctx.fillRect(-120,-120,240,120);ctx.fillStyle="#9b744e";ctx.fillRect(-120,0,240,120);ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-120,0);ctx.lineTo(120,0);ctx.stroke();ctx.restore();ctx.strokeStyle="#eaf3fb";ctx.lineWidth=2;ctx.beginPath();ctx.arc(w/2,h/2,49,0,Math.PI*2);ctx.stroke();ctx.strokeStyle="#ffc16e";ctx.beginPath();ctx.moveTo(w/2-30,h/2);ctx.lineTo(w/2-10,h/2);ctx.moveTo(w/2+10,h/2);ctx.lineTo(w/2+30,h/2);ctx.stroke();ctx.fillStyle="#fff";ctx.font="10px Arial";ctx.fillText("P "+pitch+"°  R "+roll+"°",w/2-35,h-5)},100);
 }
 function watch(){
- const root=$("#screenRoot");if(!root)return;
- const observer=new MutationObserver(()=>{addDashboardCards();if($("#sim3d")){startRecorder();addHorizon()}else{if(wasFlying)stopRecorder();if(window.__sfHorizonTimer){clearInterval(window.__sfHorizonTimer);window.__sfHorizonTimer=null}}if($("#pilotRank"))identity()});
+ const root=$("#screenRoot");if(!root)return;let simWasActive=false;
+ const observer=new MutationObserver(()=>{if(!$("#sfExpansionCards"))addDashboardCards();const active=!!$("#sim3d");if(active&&!simWasActive){simWasActive=true;startRecorder();addHorizon()}else if(!active&&simWasActive){simWasActive=false;if(wasFlying)stopRecorder();if(window.__sfHorizonTimer){clearInterval(window.__sfHorizonTimer);window.__sfHorizonTimer=null}}});
  observer.observe(root,{childList:true,subtree:true});
  addDashboardCards();identity();
 }
