@@ -1,55 +1,52 @@
 import { firebaseConfig } from "./firebase-config.js";
 const $=s=>document.querySelector(s);
-let sdk={},functionsSdk=null,app,auth,db,user=null,room=null,roomUnsub=null,boardUnsub=null,authReady=Promise.resolve(null),cloudProfile={name:"Pilot",rank:"CADET PILOT"};
-const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let sdk={},functionsSdk=null,app,auth,db,user=null,globalUnsub=null,boardUnsub=null,authReady=Promise.resolve(null),heartbeat=null,joined=false;
+let cloudProfile={name:"Pilot",rank:"CADET PILOT"};
+const esc=s=>String(s??"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const ready=()=>firebaseConfig.apiKey&&!firebaseConfig.apiKey.startsWith("PASTE_")&&firebaseConfig.projectId!=="YOUR_PROJECT_ID"&&firebaseConfig.appId!=="YOUR_FIREBASE_WEB_APP_ID";
 async function init(){
  if(!ready())throw new Error("Firebase is not configured yet. Add your Firebase Web App settings to firebase-config.js.");
  if(!app){
-  const [a,b,d]=await Promise.all([
-   import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"),
-   import("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"),
-   import("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js")
-  ]);
+  const [a,b,d]=await Promise.all([import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"),import("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"),import("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js")]);
   sdk={...a,...b,...d};app=sdk.getApps()[0]||sdk.initializeApp(firebaseConfig);auth=sdk.getAuth(app);db=sdk.getFirestore(app);
   authReady=new Promise(resolve=>sdk.onAuthStateChanged(auth,u=>{user=u;renderAuthState();if(user)watchLeaderboard();else{boardUnsub?.();boardUnsub=null}resolve(u)}));
  }
  return {auth,db};
 }
-function renderAuthState(){const el=$("#sfCloudAuthState");if(el)el.textContent=user?"Signed in as "+(user.displayName||user.email):"Not signed in"}
+async function ensureGuest(){await init();await authReady;if(!user){const credential=await sdk.signInAnonymously(auth);user=credential.user;renderAuthState()}return user}
+function renderAuthState(){const el=$("#sfCloudAuthState");if(el)el.textContent=user?"Guest pilot connected · "+(user.uid||"anonymous").slice(0,8):"Not connected"}
 function setStatus(s){const el=$("#sfCloudStatus");if(el)el.textContent=s}
-function playerRef(code,uid=user.uid){return sdk.doc(db,"rooms",code,"players",uid)}
 function watchLeaderboard(){
  if(!user||!db)return;
  const q=sdk.query(sdk.collection(db,"leaderboard"),sdk.orderBy("totalXp","desc"),sdk.limit(20));
- boardUnsub?.();boardUnsub=sdk.onSnapshot(q,snap=>{const el=$("#sfCloudBoard");if(!el)return;el.innerHTML=snap.docs.map((d,i)=>{const x=d.data();return '<div class="sf-cloud-rank"><b>#'+(i+1)+' '+esc(x.displayName||"Pilot")+'</b><span>'+esc(x.rank||"CADET PILOT")+'</span><strong>'+Number(x.totalXp||0).toLocaleString()+' XP</strong></div>'}).join("")||"<p>No verified scores yet. Complete a sortie while signed in.</p>"},e=>{const el=$("#sfCloudBoard");if(el)el.textContent="Leaderboard error: "+e.message});
+ boardUnsub?.();boardUnsub=sdk.onSnapshot(q,snap=>{const el=$("#sfCloudBoard");if(!el)return;el.innerHTML=snap.docs.map((d,i)=>{const x=d.data();return '<div class="sf-cloud-rank"><b>#'+(i+1)+' '+esc(x.displayName||"Pilot")+'</b><span>'+esc(x.rank||"CADET PILOT")+'</span><strong>'+Number(x.totalXp||0).toLocaleString()+' XP</strong></div>'}).join("")||"<p>No verified scores yet.</p>"},e=>{const el=$("#sfCloudBoard");if(el)el.textContent="Leaderboard error: "+e.message});
 }
-function watchRoom(code){
- roomUnsub?.();room=code;
- roomUnsub=sdk.onSnapshot(sdk.collection(db,"rooms",code,"players"),snap=>{
-  const el=$("#sfRoomRoster");if(!el)return;
-  const peers=snap.docs.map(d=>({id:d.id,...d.data()}));
-  el.innerHTML=peers.map(p=>'<div class="sf-cloud-peer"><b>'+esc(p.displayName||"Pilot")+'</b><span>'+esc(p.rank||"CADET PILOT")+'</span><small>'+(p.online?"ONLINE":"OFFLINE")+(p.telemetry?" · "+esc(p.telemetry.speed||"")+" km/h · "+esc(p.telemetry.altitude||"")+" m":"")+'</small></div>').join("")||"<p>No pilots in this room yet.</p>";
- });
+function watchGlobal(){
+ globalUnsub?.();
+ globalUnsub=sdk.onSnapshot(sdk.collection(db,"globalPilots"),snap=>{
+  const now=Date.now(),peers=snap.docs.map(d=>({id:d.id,...d.data()})).filter(p=>p.online&&p.updatedAt&&now-p.updatedAt.toMillis()<90000);
+  const count=$("#sfGlobalCount");if(count)count.textContent=String(peers.length);window.__skyforgeGlobalOnlineCount=peers.length;
+  const roster=$("#sfGlobalRoster");if(roster)roster.innerHTML=peers.map(p=>'<div class="sf-cloud-peer"><b>'+esc(p.displayName||"Pilot")+'</b><span>'+esc(p.rank||"CADET PILOT")+'</span><small>ONLINE'+(p.telemetry?" · "+esc(p.telemetry.speed||"")+" km/h · "+esc(p.telemetry.altitude||"")+" m":"")+'</small></div>').join("")||"<p>No pilots online yet. Be the first to join.</p>";
+ },e=>setStatus("Global lobby error: "+e.message));
+}
+async function publishPresence(extra={}){
+ if(!user||!joined)return;
+ await sdk.setDoc(sdk.doc(db,"globalPilots",user.uid),{displayName:cloudProfile.name,rank:cloudProfile.rank,online:true,updatedAt:sdk.serverTimestamp(),...extra},{merge:true});
 }
 export async function showCloudHub(openScreen,toast,profile,rank){
  cloudProfile={name:profile?.name||"Pilot",rank:rank?.[0]||"CADET PILOT"};
- const html='<section class="sf-panel"><h3>SQUADRON NETWORK</h3><p id="sfCloudAuthState">Checking connection…</p><p id="sfCloudStatus">Cloud services require your Firebase project setup.</p><div class="sf-cloud-actions"><button class="sf-primary" id="sfGoogleSignIn">SIGN IN WITH GOOGLE</button><button class="sf-secondary" id="sfGoogleSignOut">SIGN OUT</button></div></section><section class="sf-panel"><h3>LIVE MULTIPLAYER ROOM</h3><p>Create a squadron room or join using a six-character code. Pilots in the same room can see other pilots live flight telemetry.</p><div class="sf-cloud-actions"><button class="sf-primary" id="sfCreateRoom">CREATE ROOM</button><input id="sfRoomCode" maxlength="6" placeholder="ROOM CODE"><button class="sf-secondary" id="sfJoinRoom">JOIN ROOM</button></div><p>Current room: <b id="sfCurrentRoom">None</b></p><div id="sfRoomRoster" class="sf-cloud-roster"></div></section><section class="sf-panel"><h3>GLOBAL PILOT LEADERBOARD</h3><p>Scores are calculated by the Firebase Cloud Function from submitted flight telemetry. Only server-written leaderboard entries are displayed.</p><div id="sfCloudBoard">Sign in to load the leaderboard.</div></section><p class="sf-disclaimer">Online services are optional. The original offline SKYFORGE experience remains available if Firebase is not configured or the player is offline.</p>';
- openScreen("SQUADRON NETWORK","GOOGLE ACCOUNT / LIVE MULTIPLAYER / GLOBAL LEADERBOARD",html);
- try{await init();renderAuthState();setStatus("Firebase connected. Sign in to use squadron services.");}catch(e){setStatus(e.message);$("#sfGoogleSignIn")?.setAttribute("disabled","disabled")}
- $("#sfGoogleSignIn")?.addEventListener("click",async()=>{try{await init();await sdk.signInWithPopup(auth,new sdk.GoogleAuthProvider());setStatus("Google sign-in successful.")}catch(e){setStatus("Sign-in failed: "+e.message)}});
- $("#sfGoogleSignOut")?.addEventListener("click",async()=>{try{if(auth)await sdk.signOut(auth);roomUnsub?.();room=null;setStatus("Signed out.")}catch(e){setStatus(e.message)}});
- $("#sfCreateRoom")?.addEventListener("click",async()=>{try{await init();await authReady;if(!user)throw new Error("Sign in with Google first.");const code=Math.random().toString(36).slice(2,8).toUpperCase();await sdk.setDoc(sdk.doc(db,"rooms",code),{createdBy:user.uid,createdAt:sdk.serverTimestamp(),status:"open"});await sdk.setDoc(playerRef(code),{displayName:cloudProfile.name,rank:cloudProfile.rank,online:true,updatedAt:sdk.serverTimestamp()});watchRoom(code);$("#sfCurrentRoom").textContent=code;setStatus("Room created. Share this code with your squadron.")}catch(e){setStatus(e.message)}});
- $("#sfJoinRoom")?.addEventListener("click",async()=>{try{await init();await authReady;if(!user)throw new Error("Sign in with Google first.");const code=$("#sfRoomCode").value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(code))throw new Error("Enter a six-character room code.");const snap=await sdk.getDoc(sdk.doc(db,"rooms",code));if(!snap.exists())throw new Error("Room not found.");await sdk.setDoc(playerRef(code),{displayName:cloudProfile.name,rank:cloudProfile.rank,online:true,updatedAt:sdk.serverTimestamp()});watchRoom(code);$("#sfCurrentRoom").textContent=code;setStatus("Joined squadron room "+code)}catch(e){setStatus(e.message)}});
- try{await init()}catch(e){const el=$("#sfCloudBoard");if(el)el.textContent="Leaderboard setup pending: "+e.message}
+ const html='<section class="sf-panel"><h3>GLOBAL MULTIPLAYER</h3><p id="sfCloudAuthState">Connecting as guest…</p><p id="sfCloudStatus">One shared lobby. No Google account or room codes.</p><div class="sf-cloud-actions"><button class="sf-primary" id="sfJoinGlobal">JOIN GLOBAL &amp; START FLYING</button><button class="sf-secondary" id="sfLeaveGlobal">LEAVE LOBBY</button></div><h3 style="margin-top:16px">PILOTS ONLINE: <b id="sfGlobalCount">0</b></h3><div id="sfGlobalRoster" class="sf-cloud-roster"><p>Connect to load the live player list.</p></div></section><section class="sf-panel"><h3>GLOBAL PILOT LEADERBOARD</h3><p>Scores are calculated by the Firebase Cloud Function from submitted flight telemetry.</p><div id="sfCloudBoard">Leaderboard loads after guest connection.</div></section><p class="sf-disclaimer">Guest sign-in uses Firebase Anonymous Authentication. The lobby and leaderboard require Firebase setup. This build synchronises player presence and telemetry only; remote aircraft are not yet drawn together in the same 3D flight scene.</p>';
+ openScreen("GLOBAL SQUADRON","ONE LOBBY / GUEST ACCESS / LIVE PLAYER COUNT",html);
+ try{await ensureGuest();renderAuthState();watchLeaderboard();watchGlobal();setStatus("Connected. Join the global lobby when ready.")}catch(e){setStatus(e.message);$("#sfJoinGlobal")?.setAttribute("disabled","disabled")}
+ $("#sfJoinGlobal")?.addEventListener("click",async()=>{try{await ensureGuest();joined=true;await publishPresence();watchGlobal();if(heartbeat)clearInterval(heartbeat);heartbeat=setInterval(()=>publishPresence().catch(e=>setStatus(e.message)),25000);setStatus("You joined the one global lobby. Starting a routine sortie.");toast?.("Joined global lobby. Launching flight.");window.__skyforgeStartFlight?.("routine")}catch(e){setStatus(e.message)}});
+ $("#sfLeaveGlobal")?.addEventListener("click",async()=>{try{if(user)await sdk.deleteDoc(sdk.doc(db,"globalPilots",user.uid));joined=false;if(heartbeat)clearInterval(heartbeat);heartbeat=null;setStatus("You left the global lobby.")}catch(e){setStatus(e.message)}});
 }
 window.__skyforgeCloudProfile=async p=>{cloudProfile={...cloudProfile,...p}};
-window.__skyforgeCloudPublishTelemetry=async telemetry=>{if(!room||!ready())return;try{await init();await authReady;if(user)await sdk.setDoc(playerRef(room),{displayName:cloudProfile.name,rank:cloudProfile.rank,online:true,updatedAt:sdk.serverTimestamp(),telemetry},{merge:true})}catch(e){setStatus("Telemetry sync error: "+e.message)}};
-window.__skyforgeCloudSubmitFlight=async payload=>{if(!ready())return;try{await init();await authReady;if(!user)return;const id=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);await sdk.setDoc(sdk.doc(db,"flightSubmissions",user.uid,"records",id),{...payload,submittedAt:sdk.serverTimestamp()})}catch(e){setStatus("Cloud score upload failed: "+e.message)}};
-
+window.__skyforgeCloudPublishTelemetry=async telemetry=>{if(!ready()||!joined)return;try{await ensureGuest();await publishPresence({telemetry})}catch(e){setStatus("Telemetry sync error: "+e.message)}};
+window.__skyforgeCloudSubmitFlight=async payload=>{if(!ready())return;try{await ensureGuest();const id=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);await sdk.setDoc(sdk.doc(db,"flightSubmissions",user.uid,"records",id),{...payload,submittedAt:sdk.serverTimestamp()})}catch(e){setStatus("Cloud score upload failed: "+e.message)}};
+window.addEventListener("beforeunload",()=>{if(user&&joined&&db)sdk.deleteDoc(sdk.doc(db,"globalPilots",user.uid)).catch(()=>{})});
 export async function askSkyforgeTutor(messages){
- await init();await authReady;
- if(!user)throw new Error("Sign in with Google in Squadron Network before using the live AI instructor.");
+ await ensureGuest();
  if(!functionsSdk)functionsSdk=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js");
  const call=functionsSdk.httpsCallable(functionsSdk.getFunctions(app),"skyforgeTutor");
  const result=await call({messages});
