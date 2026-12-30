@@ -63,3 +63,30 @@
 .sf-cloud-rank{grid-template-columns:1fr auto;align-items:center}
 .sf-cloud-rank strong{grid-column:1/-1;color:#ffc16e;font-size:12px}
 .sf-cloud-actions button:disabled{opacity:.4;cursor:not-allowed}
+
+
+/* Final usability layer */
+
+#sfQuickActions{display:flex;gap:7px;align-items:center;margin-left:8px}
+#sfQuickActions button{background:#10263a;color:#bdebf1;border:1px solid #34536b;padding:8px 10px;font-size:8px;letter-spacing:.7px;border-radius:4px}
+#sfControlToggle{position:fixed;right:14px;top:82px;z-index:35;background:#071522ed;color:#bdf7ff;border:1px solid #5bdeeb;padding:9px 11px;border-radius:6px;font-size:10px;box-shadow:0 5px 20px #0007}
+#sfKeyPanel{position:fixed;right:14px;top:126px;z-index:35;width:218px;max-width:calc(100vw - 28px);background:#071522f2;border:1px solid #5bdeeb;border-radius:8px;padding:12px;color:#eaf3fb;box-shadow:0 12px 35px #0009}
+#sfKeyPanel[hidden],#sfGearAnim[hidden]{display:none}
+#sfKeyPanel h3{font-size:19px;margin-bottom:8px;color:#5bdeeb}
+#sfKeyPanel .sf-keyrow{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid #263d52;font-size:9px}
+#sfKeyPanel kbd{background:#1b354b;border:1px solid #45627a;border-radius:3px;padding:2px 5px;color:#fff;font:700 9px monospace}
+#sfDeviceGate{position:absolute;inset:0;z-index:12;background:#061321ed;display:grid;place-items:center;padding:18px}
+#sfDeviceGate .sf-device-card{width:min(480px,100%);background:#10243a;border:1px solid #5bdeeb;padding:22px;border-radius:9px;box-shadow:0 20px 60px #000b}
+#sfDeviceGate h3{font-size:28px;color:#eaf3fb;margin:5px 0 8px}
+#sfDeviceGate p{font-size:11px;line-height:1.7;color:#adc3d5}
+#sfDeviceGate .sf-device-options{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:16px 0}
+#sfDeviceGate button{background:#12314a;color:#eaf3fb;border:1px solid #45647d;padding:13px 8px;border-radius:5px;font-size:10px;font-weight:800}
+#sfGearAnim{position:absolute;z-index:9;left:50%;top:50%;transform:translate(-50%,-50%);width:220px;max-width:70%;padding:10px;background:#061321ef;border:1px solid #5bdeeb;border-radius:8px;text-align:center;pointer-events:none}
+#sfGearAnim svg{width:100%;height:90px;display:block}
+#sfGearAnim .gear-wheel{transform-box:fill-box;transform-origin:center;animation:sfWheelDrop 2s ease-in-out forwards}
+#sfGearAnim .gear-strut{stroke-dasharray:55;stroke-dashoffset:55;animation:sfStrutDrop 2s ease-in-out forwards}
+#sfGearAnim span{font-size:9px;letter-spacing:1px;color:#bdebf1}
+@keyframes sfWheelDrop{0%{transform:translateY(-20px);opacity:.2}65%{transform:translateY(7px);opacity:1}100%{transform:translateY(0);opacity:1}}
+@keyframes sfStrutDrop{0%{stroke-dashoffset:55}100%{stroke-dashoffset:0}}
+.sf-keyboard-mode .control-pad:has(#joystick),.sf-keyboard-mode .control-pad:has([data-hold]){display:none!important}
+@media(max-width:700px){#sfControlToggle{top:auto;bottom:14px;right:10px}#sfKeyPanel{top:auto;bottom:58px;right:10px;width:190px}#sfQuickActions{gap:4px}#sfQuickActions button{font-size:7px;padding:7px 6px}}
