@@ -44,12 +44,18 @@ function openScreen(title,kicker,content){
 function addDashboardCards(){
  const grid=$(".dashboard-grid");if(!grid||$("#sfExpansionCards"))return;
  const wrap=document.createElement("div");wrap.id="sfExpansionCards";wrap.className="sf-card-grid";
- const cards=[["◉","AERODYNAMICS LAB","Experiment with airflow, lift and drag.","lab"],["⌖","MISSION CENTRE","Explore additional flight challenge briefings.","missions"],["✦","SMART INSTRUCTOR","Ask questions and review learning concepts.","instructor"],["▤","FLIGHT RECORDER","Review recorded telemetry and flight history.","recorder"],["★","CAREER & AWARDS","Promotions, achievements and pilot statistics.","career"],["◎","ENVIRONMENT CENTRE","Study weather, visibility and flight conditions.","environment"],["⌘","SQUADRON NETWORK","Google sign-in, live multiplayer rooms and global leaderboard.","cloud"]];
+ const cards=[["◉","AERODYNAMICS LAB","Experiment with airflow, lift and drag.","lab"],["⌖","MISSION CENTRE","Explore additional flight challenge briefings.","missions"],["✦","SMART INSTRUCTOR","Ask questions and review learning concepts.","instructor"],["▤","FLIGHT RECORDER","Review recorded telemetry and flight history.","recorder"],["★","CAREER & AWARDS","Promotions, achievements and pilot statistics.","career"],["◎","ENVIRONMENT CENTRE","Study weather, visibility and flight conditions.","environment"],["⌘","SQUADRON NETWORK","Google sign-in, live multiplayer rooms and global leaderboard.","cloud"],["✧","AIRCRAFT CUSTOMISER","Choose your aircraft paint and wing markings.","customizer"]];
  wrap.innerHTML=cards.map(c=>'<button class="sf-card" data-sf="'+c[3]+'"><span>'+c[0]+'</span><b>'+c[1]+'</b><small>'+c[2]+'</small></button>').join("");
  grid.insertAdjacentElement("afterend",wrap);
  wrap.addEventListener("click",e=>{const b=e.target.closest("[data-sf]");if(b)route(b.dataset.sf)});
 }
-function route(name){({lab,missions:missionCentre,instructor,recorder,career,environment:environmentCentre,cloud:cloudHub,editName}[name]||(()=>{}))()}
+function route(name){({lab,missions:missionCentre,instructor,recorder,career,environment:environmentCentre,cloud:cloudHub,customizer,editName}[name]||(()=>{}))()}
+function customizer(){
+ const saved=(()=>{try{return {...{paint:"default",marking:"none"},...JSON.parse(localStorage.getItem("skyforge-livery-v1")||"{}")}}catch{return {paint:"default",marking:"none"}}})();
+ openScreen("AIRCRAFT CUSTOMISER","HANGAR / PERSONAL AIRCRAFT APPEARANCE",'<section class="sf-panel"><h3>PERSONALISE YOUR AIRCRAFT</h3><p>Choose a paint finish and optional wing markings. These settings are saved separately and do not affect aircraft performance or ownership.</p><label>PAINT FINISH</label><select id="sfLiveryPaint"><option value="default">Original aircraft paint</option><option value="arctic">Arctic white</option><option value="midnight">Midnight blue</option><option value="crimson">Crimson</option><option value="emerald">Emerald</option></select><label>WING MARKINGS</label><select id="sfLiveryMark"><option value="none">No markings</option><option value="cyan">Cyan stripe</option><option value="orange">Orange stripe</option><option value="white">White stripe</option></select><button class="sf-primary" id="sfSaveLivery">SAVE AIRCRAFT APPEARANCE</button></section>');
+ $("#sfLiveryPaint").value=saved.paint;$("#sfLiveryMark").value=saved.marking;
+ $("#sfSaveLivery").onclick=()=>{localStorage.setItem("skyforge-livery-v1",JSON.stringify({paint:$("#sfLiveryPaint").value,marking:$("#sfLiveryMark").value}));toast("Aircraft appearance saved. It will appear in the hangar and next sortie.");$("#brandHome")?.click()};
+}
 function cloudHub(){showCloudHub(openScreen,toast,profile,rankNow())}
 function editName(){
  const current=esc(profile.name||"");openScreen("PILOT IDENTITY","PERSONNEL / PROFILE MANAGEMENT",'<section class="sf-panel"><label>PLAYER NAME</label><input id="sfEditName" maxlength="24" value="'+current+'"><p>Your rank is calculated from your SKYFORGE XP and appears before your name.</p><button class="sf-primary" id="sfUpdateName">SAVE IDENTITY</button></section>');
