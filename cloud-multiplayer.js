@@ -2,7 +2,8 @@ import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.14
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, setDoc, onSnapshot, query, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
-const $=s=>document.querySelector(s);\nlet app,auth,db,user=null,room=null,roomUnsub=null,boardUnsub=null,cloudProfile={name:"Pilot",rank:"CADET PILOT"};
+const $=s=>document.querySelector(s);
+let app,auth,db,user=null,room=null,roomUnsub=null,boardUnsub=null,cloudProfile={name:"Pilot",rank:"CADET PILOT"};
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const ready=()=>firebaseConfig.apiKey&&!firebaseConfig.apiKey.startsWith("PASTE_")&&firebaseConfig.projectId!=="YOUR_PROJECT_ID"&&firebaseConfig.appId!=="YOUR_FIREBASE_WEB_APP_ID";
 function init(){if(!ready())throw new Error("Firebase is not configured yet. Add your Firebase Web App settings to firebase-config.js.");if(!app){app=getApps()[0]||initializeApp(firebaseConfig);auth=getAuth(app);db=getFirestore(app);onAuthStateChanged(auth,u=>{user=u;renderAuthState()})}return {auth,db}}
