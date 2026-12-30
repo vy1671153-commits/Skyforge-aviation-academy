@@ -5,7 +5,7 @@ const PROFILE_KEY="skyforge-identity-v1", REC_KEY="skyforge-flight-recorder-v1";
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)], esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const profile=read(PROFILE_KEY,{name:""});
-const base=()=>read("skyforge-save-v2",{xp:0,completedFlights:0,completedLessons:[],qualified:false,owned:[0],selected:0,bestScore:0,credits:0});
+const base=()=>({...{xp:0,completedFlights:0,completedLessons:[],qualified:false,owned:[0],selected:0,bestScore:0,credits:0},...read("skyforge-save-v2",{})});
 const ranks=[
  ["CADET PILOT",0,"Entry rank · pilot identity created"],
  ["AVIATION STUDENT",100,"First learning milestones completed"],
