@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070d18">
+  <meta name="description" content="SKYFORGE — a mobile-first 3D aviation academy and flight simulator.">
+  <title>SKYFORGE | Aviation Academy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="SKYFORGE home">
+        <span class="brand-mark">S</span>
+        <span><strong>SKYFORGE</strong><small>AVIATION ACADEMY</small></span>
+      </a>
+      <div class="topbar-right">
+        <span class="status-dot"></span><span class="status-label">SYSTEM ONLINE</span>
+        <button class="icon-button" id="soundToggle" aria-label="Toggle sound" title="Sound is not enabled in this prototype">♪</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero" id="home">
+        <div class="hero-grid"></div>
+        <div class="hero-copy">
+          <p class="eyebrow"><span></span> NEXT-GENERATION FLIGHT TRAINING</p>
+          <h1>OWN THE<br><em>SKY.</em></h1>
+          <p class="hero-description">Learn the science of flight. Master the cockpit. Take command of your own virtual aircraft.</p>
+          <div class="hero-actions">
+            <button class="primary-button" id="enterHangar">ENTER HANGAR <span>↗</span></button>
+            <button class="text-button" id="academyInfo">EXPLORE ACADEMY</button>
+          </div>
+          <div class="hero-meta"><span>01 / FLIGHT SYSTEMS</span><span>BUILT FOR THE NEXT GENERATION OF PILOTS</span></div>
+        </div>
+        <div class="hero-visual">
+          <div class="visual-label label-top">SF / 001 <span>TRAINER CLASS</span></div>
+          <div id="hero3d" class="aircraft-stage" aria-label="Interactive 3D aircraft preview"></div>
+          <div class="visual-label label-bottom"><span>PROCEDURAL 3D AIRCRAFT</span> DRAG TO ORBIT</div>
+          <div class="radar-ring"></div>
+        </div>
+        <div class="hero-index">SKYFORGE <span>FLIGHT INITIATION</span></div>
+      </section>
+
+      <section class="section hangar-section" id="hangar">
+        <div class="section-heading">
+          <div><p class="eyebrow">01 / AIRCRAFT DIVISION</p><h2>THE HANGAR<span>.</span></h2></div>
+          <div class="section-note">YOUR FLIGHT BEGINS HERE<br><b>SELECT YOUR AIRCRAFT</b></div>
+        </div>
+        <div class="hangar-layout">
+          <div class="hangar-view">
+            <div class="hangar-topline"><span>HANGAR 01</span><span class="live-indicator">● LIVE PREVIEW</span></div>
+            <div id="hangar3d" class="hangar-canvas" aria-label="Rotating 3D trainer aircraft"></div>
+            <div class="hangar-bottomline"><span>SKY-01 / TRAINER</span><span>CLICK + DRAG TO ROTATE</span></div>
+          </div>
+          <aside class="aircraft-card">
+            <p class="eyebrow">AVAILABLE AIRCRAFT / 001</p>
+            <h3>SKY-01<br><em>TRAINER</em></h3>
+            <p class="muted">Your first aircraft. Designed for learning the fundamentals of flight in the SKYFORGE simulator.</p>
+            <div class="spec-list">
+              <div><span>CLASS</span><b>TRAINING</b></div>
+              <div><span>STATUS</span><b class="unlocked">UNLOCKED</b></div>
+              <div><span>PRICE</span><b>FREE</b></div>
+            </div>
+            <button class="primary-button full-width" id="startFlight">INITIALISE FLIGHT <span>↗</span></button>
+            <p class="micro-note">SIMULATED AIRCRAFT · NOT FOR REAL-WORLD FLIGHT</p>
+          </aside>
+        </div>
+      </section>
+
+      <section class="section instruments-section" id="instruments">
+        <div class="section-heading">
+          <div><p class="eyebrow">02 / FLIGHT DATA SYSTEM</p><h2>FLIGHT DECK<span>.</span></h2></div>
+          <div class="section-note">LIVE DEMONSTRATION<br><b>SIMULATED TELEMETRY</b></div>
+        </div>
+        <div class="telemetry-bar">
+          <div class="telemetry-item"><span>ALTITUDE / MSL</span><strong id="altitudeValue">1,200 <small>m</small></strong></div>
+          <div class="telemetry-item"><span>HEIGHT / AGL</span><strong id="heightValue">850 <small>m</small></strong></div>
+          <div class="telemetry-item"><span>AIRSPEED</span><strong id="speedValue">320 <small>km/h</small></strong></div>
+          <div class="telemetry-item"><span>MACH</span><strong id="machValue">0.26</strong></div>
+          <div class="telemetry-item"><span>HEADING</span><strong id="headingValue">090 <small>°</small></strong></div>
+          <div class="telemetry-item"><span>VERT. SPEED</span><strong id="verticalValue">+0.0 <small>m/s</small></strong></div>
+        </div>
+        <div class="instrument-note"><span class="info-icon">i</span><p>These are prototype demonstration readings, not a complete flight-physics model. The full simulator will calculate telemetry from aircraft motion, altitude above terrain, and atmospheric conditions.</p></div>
+        <div class="instrument-grid">
+          <div class="instrument-panel"><div class="panel-title">ATTITUDE INDICATOR <span>AI-01</span></div><div class="attitude"><div class="attitude-sky"></div><div class="attitude-line"></div><div class="attitude-plane">✣</div></div><div class="panel-footer"><span>PITCH <b>+02°</b></span><span>ROLL <b>00°</b></span></div></div>
+          <div class="instrument-panel"><div class="panel-title">ENGINE STATUS <span>ENG-01</span></div><div class="engine-readout"><strong id="throttleReadout">35<span>%</span></strong><div class="meter"><i id="throttleMeter"></i></div><small>THROTTLE POSITION</small></div><div class="panel-footer"><span>ENGINE <b>READY</b></span><span>FUEL <b>100%</b></span></div></div>
+          <div class="instrument-panel"><div class="panel-title">NAVIGATION <span>NAV-01</span></div><div class="compass"><div class="compass-rose">N<br><span>✥</span><br>S</div><div class="compass-readout">090° <small>HDG</small></div></div><div class="panel-footer"><span>WAYPOINT <b>NONE</b></span><span>GPS <b>SIM</b></span></div></div>
+        </div>
+      </section>
+
+      <section class="section modes-section" id="academy">
+        <div class="section-heading"><div><p class="eyebrow">03 / TRAINING OPERATIONS</p><h2>CHOOSE YOUR MISSION<span>.</span></h2></div></div>
+        <div class="mode-grid">
+          <article class="mode-card"><div class="mode-number">01</div><div class="mode-icon">✈</div><h3>ROUTINE FLIGHT</h3><p>Practise take-off, navigation, turns, approach and landing.</p><span class="mode-status">PLANNED MODULE</span></article>
+          <article class="mode-card"><div class="mode-number">02</div><div class="mode-icon">⌖</div><h3>COMBAT CHALLENGE</h3><p>Fictional arcade-style aerial challenges and target practice.</p><span class="mode-status">PLANNED MODULE</span></article>
+          <article class="mode-card"><div class="mode-number">03</div><div class="mode-icon">☾</div><h3>NIGHT FLYING</h3><p>Learn night-flight concepts with illuminated instruments and runway.</p><span class="mode-status">PLANNED MODULE</span></article>
+        </div>
+      </section>
+    </main>
+
+    <footer><a class="brand footer-brand" href="#"><span class="brand-mark">S</span><span><strong>SKYFORGE</strong><small>AVIATION ACADEMY</small></span></a><p>AN EDUCATIONAL FLIGHT SIMULATION PROJECT</p><span>© 2026 SKYFORGE</span></footer>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
