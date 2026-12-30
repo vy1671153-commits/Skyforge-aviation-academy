@@ -52,3 +52,14 @@
 .sf-flight-options .sf-secondary{white-space:nowrap}
 @media(max-width:850px){.sf-flight-options{grid-template-columns:repeat(2,minmax(0,1fr))}.sf-flight-options button{grid-column:1/-1}}
 @media(max-width:460px){.sf-flight-options{grid-template-columns:1fr}.sf-option-note{grid-column:auto}}
+
+.sf-cloud-actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.sf-cloud-actions input{min-width:120px;max-width:180px;background:#071522;color:#eaf3fb;border:1px solid #34536b;padding:11px}
+.sf-cloud-roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:12px}
+.sf-cloud-peer,.sf-cloud-rank{display:grid;gap:5px;padding:11px;background:#071522;border:1px solid #29465c}
+.sf-cloud-peer b,.sf-cloud-rank b{color:#eaf3fb;font-size:12px}
+.sf-cloud-peer span,.sf-cloud-rank span{color:#5bdeeb;font-size:9px;letter-spacing:1px}
+.sf-cloud-peer small{color:#a9bdce;font-size:9px}
+.sf-cloud-rank{grid-template-columns:1fr auto;align-items:center}
+.sf-cloud-rank strong{grid-column:1/-1;color:#ffc16e;font-size:12px}
+.sf-cloud-actions button:disabled{opacity:.4;cursor:not-allowed}
