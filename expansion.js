@@ -1,4 +1,5 @@
-import { showCloudHub } from "./cloud-multiplayer.js";\n/* SKYFORGE additive expansion pack. Existing game.js and save data remain intact. */
+import { showCloudHub } from "./cloud-multiplayer.js";
+/* SKYFORGE additive expansion pack. Existing game.js and save data remain intact. */
 (()=>{
 "use strict";
 const PROFILE_KEY="skyforge-identity-v1", REC_KEY="skyforge-flight-recorder-v1";
@@ -49,7 +50,8 @@ function addDashboardCards(){
  wrap.addEventListener("click",e=>{const b=e.target.closest("[data-sf]");if(b)route(b.dataset.sf)});
 }
 function route(name){({lab,missions:missionCentre,instructor,recorder,career,environment:environmentCentre,cloud:cloudHub,editName}[name]||(()=>{}))()}
-function cloudHub(){showCloudHub(openScreen,toast,profile,rankNow())}\nfunction editName(){
+function cloudHub(){showCloudHub(openScreen,toast,profile,rankNow())}
+function editName(){
  const current=esc(profile.name||"");openScreen("PILOT IDENTITY","PERSONNEL / PROFILE MANAGEMENT",'<section class="sf-panel"><label>PLAYER NAME</label><input id="sfEditName" maxlength="24" value="'+current+'"><p>Your rank is calculated from your SKYFORGE XP and appears before your name.</p><button class="sf-primary" id="sfUpdateName">SAVE IDENTITY</button></section>');
  $("#sfUpdateName").onclick=()=>{const v=$("#sfEditName").value.trim().replace(/\s+/g," ");if(v.length<2){toast("Enter at least 2 characters.");return}profile.name=v;saveProfile();identity();toast("Pilot identity updated.");career()};
 }
