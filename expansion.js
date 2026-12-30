@@ -62,7 +62,7 @@ function lab(){
 function missionCentre(){
  const missions=[["FIRST SOLO BRIEFING","Complete a calm-weather familiarisation sortie.","routine"],["PRECISION APPROACH","Focus on a stable simulated approach and runway alignment.","routine"],["NIGHT OPERATIONS","Use the existing night-flight environment and study instrument awareness.","night"],["WEATHER AWARENESS","Study wind, visibility and performance before a routine sortie.","routine"],["NAVIGATION THEORY","Review heading, track and route-planning concepts before flying.","routine"],["ARCADE TRAINING","Try the existing fictional training-drone challenge.","airstrike"]];
  openScreen("MISSION CENTRE","OPERATIONS / CHALLENGE BRIEFINGS",'<div class="sf-mission-grid">'+missions.map((m,i)=>'<article class="sf-panel"><div class="sf-kicker">BRIEFING / '+String(i+1).padStart(2,"0")+'</div><h3>'+m[0]+'</h3><p>'+m[1]+'</p><button class="sf-primary" data-launch="'+m[2]+'">OPEN EXISTING SIMULATOR</button></article>').join("")+'</div><p class="sf-disclaimer">These are additional briefings using the existing three flight modes. They do not claim new flight physics or mission-specific scoring.</p>');
- $$("[data-launch]").forEach(b=>b.onclick=()=>{const original=$('[data-action="fly:'+b.dataset.launch+'"]');if(original)original.click();else{const home=$('[data-action="home"]');home?.click();setTimeout(()=>route("missions"),250)}});
+ $$("[data-launch]").forEach(b=>b.onclick=()=>{const original=$('[data-action="fly:'+b.dataset.launch+'"]');if(original)original.click();else{const mode=b.dataset.launch;$("#brandHome")?.click();setTimeout(()=>{$('[data-action="missions"]')?.click();setTimeout(()=>$('[data-action="fly:'+mode+'"]')?.click(),180)},180)}});
 }
 const knowledge=[
  [/bernoulli|pressure|continuity/,"Bernoulli's equation relates pressure, velocity and height along a streamline under ideal-flow assumptions. Continuity expresses conservation of mass flow. These principles help explain airflow and pressure distribution."],
@@ -110,9 +110,16 @@ function recorder(){
 function drawRecord(rec){
  const c=$("#sfChart");if(!c)return;const ctx=c.getContext("2d"),p=rec.points||[];ctx.clearRect(0,0,c.width,c.height);ctx.strokeStyle="#34536b";ctx.lineWidth=1;for(let y=25;y<240;y+=40){ctx.beginPath();ctx.moveTo(40,y);ctx.lineTo(880,y);ctx.stroke()}const line=(key,color,scale)=>{ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();p.forEach((v,i)=>{const n=parseFloat(v[key])||0,x=40+(i/Math.max(1,p.length-1))*830,y=225-Math.min(200,n/scale*200);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()};line("alt","#5bdeeb",Math.max(100,...p.map(x=>parseFloat(x.alt)||0)));line("speed","#ffc16e",Math.max(100,...p.map(x=>parseFloat(x.speed)||0)));ctx.fillStyle="#b6c9d9";ctx.font="12px Arial";ctx.fillText("ALTITUDE (cyan)  /  AIRSPEED (amber)",42,16);
 }
+
+function addHorizon(){
+ const host=$("#sim3d")?.parentElement;if(!host||host.querySelector(".sf-horizon"))return;
+ const wrap=document.createElement("div");wrap.className="sf-horizon";wrap.innerHTML='<canvas width="190" height="120" aria-label="Artificial horizon indicator"></canvas><span>ATTITUDE</span>';host.appendChild(wrap);
+ const canvas=wrap.querySelector("canvas"),ctx=canvas.getContext("2d");
+ window.__sfHorizonTimer=setInterval(()=>{if(!canvas.isConnected){clearInterval(window.__sfHorizonTimer);return}const pitch=parseFloat($("#pitchVal")?.textContent)||0,roll=parseFloat($("#rollVal")?.textContent)||0,w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);ctx.save();ctx.beginPath();ctx.arc(w/2,h/2,48,0,Math.PI*2);ctx.clip();ctx.translate(w/2,h/2);ctx.rotate(-roll*Math.PI/180);ctx.translate(0,pitch*1.7);ctx.fillStyle="#397fa0";ctx.fillRect(-120,-120,240,120);ctx.fillStyle="#9b744e";ctx.fillRect(-120,0,240,120);ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-120,0);ctx.lineTo(120,0);ctx.stroke();ctx.restore();ctx.strokeStyle="#eaf3fb";ctx.lineWidth=2;ctx.beginPath();ctx.arc(w/2,h/2,49,0,Math.PI*2);ctx.stroke();ctx.strokeStyle="#ffc16e";ctx.beginPath();ctx.moveTo(w/2-30,h/2);ctx.lineTo(w/2-10,h/2);ctx.moveTo(w/2+10,h/2);ctx.lineTo(w/2+30,h/2);ctx.stroke();ctx.fillStyle="#fff";ctx.font="10px Arial";ctx.fillText("P "+pitch+"°  R "+roll+"°",w/2-35,h-5)},100);
+}
 function watch(){
  const root=$("#screenRoot");if(!root)return;
- const observer=new MutationObserver(()=>{addDashboardCards();if($("#sim3d"))startRecorder();else if(wasFlying)stopRecorder();if($("#pilotRank"))identity()});
+ const observer=new MutationObserver(()=>{addDashboardCards();if($("#sim3d")){startRecorder();addHorizon()}else{if(wasFlying)stopRecorder();if(window.__sfHorizonTimer){clearInterval(window.__sfHorizonTimer);window.__sfHorizonTimer=null}}if($("#pilotRank"))identity()});
  observer.observe(root,{childList:true,subtree:true});
  addDashboardCards();identity();
 }
