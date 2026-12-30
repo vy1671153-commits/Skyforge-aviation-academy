@@ -46,6 +46,12 @@ Paint finishes: original, arctic white, midnight blue, crimson and emerald.
 Wing markings: none, cyan, orange and white.
 The selected appearance is stored separately from the original game progress and appears in the hangar and simulator.
 
+## Conversational AI aviation instructor
+
+The Smart Instructor screen now supports multi-turn conversational tutoring through an authenticated Firebase callable Cloud Function and the OpenAI Responses API. The browser never receives the OpenAI API key. The server limits requests per account and uses a safety-focused aviation science tutor instruction. If the cloud service is not configured, the screen explains the missing connection and can show a small offline study note; it does not pretend that the offline note is generative AI.
+
+To activate the live AI, configure the Firebase Web App, enable Google sign-in, set the `OPENAI_API_KEY` Firebase Secret, and deploy the `skyforgeTutor` callable. See `CLOUD-SETUP.md`.
+
 ## Google account, squadron rooms and leaderboard
 
 The optional Firebase layer includes:
