@@ -1,178 +1,131 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";
 
-const toast = document.querySelector("#toast");
-let toastTimer;
-function notify(message) {
-  toast.textContent = message;
-  toast.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+const $ = (s, root=document) => root.querySelector(s);
+const $$ = (s, root=document) => [...root.querySelectorAll(s)];
+const STORE = "skyforge-save-v2";
+const todayKey = () => new Date().toLocaleDateString("en-CA");
+const defaultState = () => ({pilot:"CADET",credits:1200,xp:0,rank:"CADET",selected:0,owned:[0],completedLessons:[],qualified:false,completedFlights:0,lastReward:null,streak:0,settings:{graphics:"medium",units:"metric"},bestScore:0});
+let state = loadState();
+function loadState(){try{return {...defaultState(),...JSON.parse(localStorage.getItem(STORE)||"{}")}}catch{return defaultState()}}
+function save(){localStorage.setItem(STORE,JSON.stringify(state));updateTop()}
+function updateTop(){if($("#creditsTop"))$("#creditsTop").textContent=state.credits.toLocaleString("en-IN");if($("#pilotRank"))$("#pilotRank").textContent=state.rank}
+function toast(message){const el=$("#toast");el.textContent=message;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),2600)}
+function rankUp(){const ranks=[["CADET",0],["AVIATION STUDENT",100],["FLIGHT TRAINEE",350],["JUNIOR PILOT",800],["SENIOR PILOT",1600],["ACE CADET",3000]];let next=ranks[0][0];for(const [name,xp] of ranks)if(state.xp>=xp)next=name;state.rank=next}
+function addReward(credits,xp=0){state.credits+=credits;state.xp+=xp;rankUp();save()}
+function screen(markup, className="screen"){$("#screenRoot").className=className;$("#screenRoot").innerHTML=markup;window.scrollTo(0,0);updateTop()}
+function button(label,action,cls="btn"){return '<button class="'+cls+'" data-action="'+action+'">'+label+'</button>'}
+let sceneInstances=[];
+function disposeScenes(){sceneInstances.forEach(x=>x());sceneInstances=[]}
+function makeJet(color=0x9eafbd){
+ const g=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color,metalness:.62,roughness:.35}),dark=new THREE.MeshStandardMaterial({color:0x172c40,metalness:.5,roughness:.4}),glass=new THREE.MeshStandardMaterial({color:0x28a5c2,metalness:.7,roughness:.12,transparent:true,opacity:.78});
+ const add=(geo,m,p,r)=>{const o=new THREE.Mesh(geo,m);o.position.set(...p);if(r)o.rotation.set(...r);o.castShadow=true;g.add(o);return o};
+ add(new THREE.CylinderGeometry(.27,.4,5.2,12),mat,[0,0,0],[Math.PI/2,0,0]);
+ add(new THREE.ConeGeometry(.28,1.3,12),mat,[0,0,-3.15],[Math.PI,0,0]);
+ add(new THREE.ConeGeometry(.39,.8,12),dark,[0,0,3],[0,0,0]);
+ const wing=new THREE.BufferGeometry();wing.setAttribute("position",new THREE.Float32BufferAttribute([0,0,0,4,0,1.1,3,0,2,0,0,0,3,0,2,-3,0,2,0,0,0,-3,0,2,-4,0,1.1],3));wing.computeVertexNormals();add(wing,mat,[0,0,0]);
+ add(new THREE.BoxGeometry(7,.09,.32),dark,[0,-.03,.8],[0,.07,0]);add(new THREE.BoxGeometry(2.8,.08,.5),mat,[0,.05,2.35]);
+ add(new THREE.BoxGeometry(.12,.9,1),mat,[0,.45,2.1],[.15,0,0]);
+ const canopy=add(new THREE.SphereGeometry(.47,16,10),glass,[0,.34,-.65]);canopy.scale.set(.8,.62,1.7);
+ add(new THREE.CylinderGeometry(.18,.18,.13,12),dark,[0,0,3.65],[Math.PI/2,0,0]);
+ return g;
 }
-
-function buildAircraft() {
-  const jet = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x9eafbd, metalness: 0.72, roughness: 0.32 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x172b3d, metalness: 0.55, roughness: 0.38 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x1a91b5, metalness: 0.65, roughness: 0.12, transparent: true, opacity: 0.82 });
-  const accentMat = new THREE.MeshStandardMaterial({ color: 0x55d9e8, emissive: 0x0b5260, metalness: 0.5, roughness: 0.35 });
-
-  function shape(geometry, material, position, rotation) {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.set(...position);
-    if (rotation) mesh.rotation.set(...rotation);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    jet.add(mesh);
-    return mesh;
-  }
-
-  // Original, low-poly fictional trainer aircraft. This is a visual prototype, not a real aircraft model.
-  shape(new THREE.CylinderGeometry(0.28, 0.42, 5.6, 12), bodyMat, [0, 0, 0], [Math.PI / 2, 0, 0]);
-  shape(new THREE.ConeGeometry(0.29, 1.25, 12), bodyMat, [0, 0, -3.35], [Math.PI, 0, 0]);
-  shape(new THREE.ConeGeometry(0.4, 1.0, 12), darkMat, [0, 0, 3.25], [0, 0, 0]);
-
-  const wingGeo = new THREE.BufferGeometry();
-  const wingVertices = new Float32Array([
-    0,0,0,  4.2,0,1.05,  3.05,0,2.15,
-    0,0,0,  3.05,0,2.15, -3.05,0,2.15,
-    0,0,0, -3.05,0,2.15, -4.2,0,1.05
-  ]);
-  wingGeo.setAttribute("position", new THREE.BufferAttribute(wingVertices, 3));
-  wingGeo.computeVertexNormals();
-  shape(wingGeo, bodyMat, [0, 0, 0]);
-  const wing = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.09, 0.32), darkMat);
-  wing.position.set(0, -0.03, 0.85);
-  wing.rotation.y = 0.08;
-  jet.add(wing);
-
-  const tailGeo = new THREE.BoxGeometry(3.0, 0.08, 0.55);
-  const tail = new THREE.Mesh(tailGeo, bodyMat);
-  tail.position.set(0, 0.05, 2.45);
-  jet.add(tail);
-
-  shape(new THREE.BoxGeometry(0.13, 0.95, 1.05), bodyMat, [0, 0.48, 2.15], [0.18, 0, 0]);
-  shape(new THREE.BoxGeometry(0.13, 0.95, 1.05), bodyMat, [0, 0.48, 2.15], [0.18, Math.PI, 0]);
-
-  const canopy = shape(new THREE.SphereGeometry(0.48, 16, 10), glassMat, [0, 0.35, -0.65]);
-  canopy.scale.set(0.78, 0.62, 1.75);
-  shape(new THREE.CylinderGeometry(0.19, 0.19, 0.15, 12), accentMat, [0, -0.02, 3.82], [Math.PI/2, 0, 0]);
-  return jet;
+function createScene(host,opts={}){
+ if(!host)return;const scene=new THREE.Scene();scene.background=new THREE.Color(opts.night?0x030914:opts.sky?0x173b58:0x091827);scene.fog=new THREE.Fog(opts.night?0x030914:0x091827,35,170);
+ const camera=new THREE.PerspectiveCamera(55,1,.1,500);camera.position.set(opts.follow?0:8,opts.follow?4:6,opts.follow?10:11);
+ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"low-power"});renderer.setPixelRatio(Math.min(devicePixelRatio||1,opts.low?1:1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;host.appendChild(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(opts.night?0x24334d:0xc6e7ff,0x263342,opts.night?.55:1.8));
+ const sun=new THREE.DirectionalLight(opts.night?0x6d88c4:0xffffff,opts.night?.35:2.5);sun.position.set(-15,25,12);scene.add(sun);
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshStandardMaterial({color:opts.night?0x07111c:0x263c38,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.5;scene.add(ground);
+ const runway=new THREE.Mesh(new THREE.PlaneGeometry(13,170),new THREE.MeshStandardMaterial({color:0x333b45,roughness:.95}));runway.rotation.x=-Math.PI/2;runway.position.set(0,-.47,-24);scene.add(runway);
+ for(let i=0;i<15;i++){const mark=new THREE.Mesh(new THREE.PlaneGeometry(.35,4),new THREE.MeshBasicMaterial({color:opts.night?0xffd56b:0xdce5e8}));mark.rotation.x=-Math.PI/2;mark.position.set(0,-.44,48-i*10);scene.add(mark)}
+ for(const x of [-7.3,7.3])for(let i=0;i<18;i++){const lamp=new THREE.Mesh(new THREE.SphereGeometry(.13,8,8),new THREE.MeshBasicMaterial({color:opts.night?0xffd46b:0x65dbea}));lamp.position.set(x,-.1,55-i*9);scene.add(lamp);if(opts.night){const l=new THREE.PointLight(0xffc76a,1.5,9);l.position.copy(lamp.position);scene.add(l)}}
+ const jet=makeJet(opts.jetColor||0x9eafbd);scene.add(jet);
+ const targets=[];if(opts.targets){for(let i=0;i<5;i++){const target=new THREE.Mesh(new THREE.IcosahedronGeometry(1.3,1),new THREE.MeshStandardMaterial({color:0xe18b53,emissive:0x411b0b}));target.position.set((i%2?1:-1)*(18+i*8),5,-65-i*28);scene.add(target);targets.push(target)}}
+ let controls=null;if(!opts.follow){controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.autoRotate=true;controls.autoRotateSpeed=.5}
+ let w=host.clientWidth,h=host.clientHeight;const resize=()=>{w=Math.max(host.clientWidth,1);h=Math.max(host.clientHeight,1);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)};const ro=new ResizeObserver(resize);ro.observe(host);resize();
+ let disposed=false,raf;function loop(){if(disposed)return;raf=requestAnimationFrame(loop);if(controls)controls.update();renderer.render(scene,camera)}loop();
+ const cleanup=()=>{disposed=true;cancelAnimationFrame(raf);ro.disconnect();controls?.dispose();renderer.dispose();host.replaceChildren()};
+ return {scene,camera,renderer,jet,targets,cleanup};
 }
-
-function createStage(elementId, options = {}) {
-  const host = document.getElementById(elementId);
-  if (!host) return null;
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-  camera.position.set(8, 5, 9);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
-  renderer.setSize(host.clientWidth, host.clientHeight);
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
-  host.appendChild(renderer.domElement);
-
-  scene.add(new THREE.HemisphereLight(0xb9e6ff, 0x152236, 2.0));
-  const key = new THREE.DirectionalLight(0xffffff, 2.6);
-  key.position.set(5, 8, 7);
-  scene.add(key);
-  const rim = new THREE.PointLight(0x38cce0, 22, 25);
-  rim.position.set(-5, 1, -4);
-  scene.add(rim);
-
-  const aircraft = buildAircraft();
-  aircraft.rotation.y = -0.55;
-  aircraft.scale.setScalar(options.scale || 1);
-  scene.add(aircraft);
-
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.enablePan = false;
-  controls.minDistance = 6;
-  controls.maxDistance = 17;
-  controls.maxPolarAngle = Math.PI * 0.78;
-  controls.target.set(0, 0, 0);
-  controls.autoRotate = true;
-  controls.autoRotateSpeed = 0.65;
-  if (options.hangar) {
-    camera.position.set(7, 3.5, 8);
-    controls.minDistance = 5;
-    controls.maxDistance = 14;
-  }
-
-  const resize = new ResizeObserver(() => {
-    const w = Math.max(host.clientWidth, 1);
-    const h = Math.max(host.clientHeight, 1);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    renderer.setSize(w, h);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
-  });
-  resize.observe(host);
-
-  let frame = 0;
-  let running = true;
-  function animate() {
-    if (!running) return;
-    frame = requestAnimationFrame(animate);
-    controls.update();
-    renderer.render(scene, camera);
-  }
-  animate();
-  return {
-    dispose() {
-      running = false;
-      cancelAnimationFrame(frame);
-      resize.disconnect();
-      controls.dispose();
-      renderer.dispose();
-      host.replaceChildren();
-    }
-  };
+function landing(){disposeScenes();screen('<section class="screen landing"><div class="landing-copy"><div class="eyebrow">THE NEXT GENERATION FLIGHT ACADEMY</div><div class="hero-label">FLIGHT SYSTEM / 001</div><h1>OWN THE<br><em>SKY.</em></h1><p class="sub">Master the science behind flight. Learn the cockpit. Earn your wings in a fictional, interactive aviation world built for curious future pilots.</p><div class="btn-row">'+button("BEGIN YOUR TRAINING ↗","begin","btn")+' '+button("HOW IT WORKS","how","btn ghost")+'</div><div class="feature-strip"><span><b>08</b> AIRCRAFT</span><span><b>03</b> FLIGHT MODES</span><span><b>20</b> FLIGHT CONTROLS</span><span><b>01</b> PILOT JOURNEY</span></div></div><div class="landing-visual"><div id="landing3d" class="three-stage"></div><div class="stage-caption"><span>SKY-01 / TRAINER</span><span>DRAG TO ROTATE</span></div></div></section>');const s=createScene($("#landing3d"));if(s)sceneInstances.push(s.cleanup);$("#how")?.addEventListener("click",()=>toast("Complete the aviation academy, qualify, then fly missions and unlock aircraft."))}
+const lessons=[
+ {title:"The science of flight",tag:"01 / FOUNDATIONS",body:"An aircraft flies because air flows around its wings and the aircraft is moving through the atmosphere. Four forces are central to understanding flight.",points:["Lift acts broadly upward and is produced by the wing's interaction with airflow.","Weight acts downward due to gravity.","Thrust moves the aircraft forward.","Drag resists motion through the air."],fact:"Flight is a balance of forces. Changing speed, attitude or configuration changes that balance.",q:"Which force opposes the aircraft's forward motion through the air?",a:["Lift","Drag","Weight","Thrust"],correct:1},
+ {title:"Aerodynamics & lift",tag:"02 / AERODYNAMICS",body:"A wing produces lift by changing the airflow around it. Angle of attack is the angle between a wing's reference line and the oncoming airflow. Lift depends on air density, speed, wing area and lift coefficient.",points:["More airspeed generally increases lift when other factors stay constant.","Angle of attack changes the lift generated by the wing.","Beyond a critical angle of attack, airflow separation can cause a stall.","A stall is an aerodynamic condition, not simply an engine failure."],fact:"A safe pilot learns to recognise energy, angle of attack and changing aircraft response.",q:"What is angle of attack measured between?",a:["Wing chord and oncoming airflow","Runway and horizon","Thrust and weight","Heading and track"],correct:0},
+ {title:"Aircraft controls",tag:"03 / FLIGHT CONTROLS",body:"The three main aircraft axes are longitudinal, lateral and vertical. Control surfaces change the aircraft's attitude around these axes.",points:["Ailerons control roll about the longitudinal axis.","Elevator controls pitch about the lateral axis.","Rudder controls yaw about the vertical axis.","Throttle changes engine power; it is not a primary flight-control surface."],fact:"Pitch, roll and yaw describe rotations. They are different from the aircraft's direction of travel.",q:"Which control surface primarily controls roll?",a:["Rudder","Elevator","Ailerons","Flaps"],correct:2},
+ {title:"Cockpit instruments",tag:"04 / INSTRUMENTS",body:"Pilots combine instruments rather than relying on one display. This simulation introduces common concepts in a simplified educational format.",points:["Altimeter indicates altitude relative to a selected pressure reference.","Airspeed indicator shows speed through the air.","Heading indicator shows the direction the aircraft nose points.","Attitude indicator shows pitch and bank relative to the horizon.","Vertical speed indicates rate of climb or descent."],fact:"Altitude above mean sea level (MSL) differs from height above ground level (AGL).",q:"Which instrument shows the aircraft's pitch and bank attitude?",a:["Altimeter","Attitude indicator","Fuel gauge","Compass"],correct:1},
+ {title:"Take-off & landing",tag:"05 / AIRFIELD OPERATIONS",body:"Take-off and landing require energy management, runway awareness and coordinated control. In this game you will practise a simplified fictional sequence.",points:["Check the runway direction and aircraft configuration.","Increase power smoothly and monitor airspeed.","Rotate gently in the simulator when enough speed is available.","On approach, manage descent and speed; align with the runway.","Touch down, reduce power and use brakes to stop."],fact:"Real aircraft performance and procedures are aircraft-specific. This game is not a substitute for real instruction.",q:"What is the main goal during final approach in this training game?",a:["Maximise bank angle","Align with runway and manage descent","Switch off all instruments","Climb away from runway"],correct:1},
+ {title:"Weather, night & safety",tag:"06 / FLIGHT ENVIRONMENT",body:"Atmospheric conditions affect flight. Wind changes groundspeed and track; air density changes with altitude and temperature. Night flying adds visual limitations.",points:["Wind direction and strength affect the aircraft's path over the ground.","Turbulence can cause changing attitude and airspeed.","At night, pilots rely on instruments, lighting and disciplined scanning.","If conditions become unsafe, the correct decision may be to delay or stop a flight."],fact:"Good airmanship includes sound decisions, not just aircraft handling.",q:"What is especially important when visual references are limited at night?",a:["Ignore instruments","Use instrument cross-check and lighting","Turn off cockpit lights","Fly as low as possible"],correct:1}
+];
+let lessonIndex=0,quizChoice=null;
+function academy(){disposeScenes();lessonIndex=0;renderLesson()}
+function renderLesson(){const l=lessons[lessonIndex];const done=state.completedLessons.length;screen('<div class="screen"><div class="home-head"><div><div class="eyebrow">SKYFORGE ACADEMY / STUDY PROGRAMME</div><h2>FLIGHT <em>SCIENCE.</em></h2><p>Complete each module and pass its knowledge check to qualify for the flight deck.</p></div><div class="panel"><div class="panel-title">COURSE PROGRESS</div><h3>'+done+' / '+lessons.length+'</h3><div class="progress-line"><i style="width:'+(done/lessons.length*100)+'%"></i></div></div></div><div class="lesson-layout"><nav class="lesson-list">'+lessons.map((x,i)=>'<button class="lesson-tab '+(i===lessonIndex?'active ':'')+(state.completedLessons.includes(i)?'done':'')+'" data-lesson="'+i+'">'+String(i+1).padStart(2,"0")+' · '+x.title+'</button>').join("")+'</nav><article class="panel lesson-content"><div class="eyebrow">'+l.tag+'</div><h2>'+l.title+'</h2><p>'+l.body+'</p><ul>'+l.points.map(p=>'<li>'+p+'</li>').join("")+'</ul><div class="science-callout">'+l.fact+'</div><h3 style="font-size:24px;margin-top:20px">KNOWLEDGE CHECK</h3><p>'+l.q+'</p><div class="quiz-options">'+l.a.map((a,i)=>'<button class="quiz-option" data-answer="'+i+'">'+String.fromCharCode(65+i)+'. '+a+'</button>').join("")+'</div><div id="quizFeedback" class="muted" style="margin-top:10px"></div><div class="btn-row">'+button(lessonIndex===lessons.length-1?"COMPLETE COURSE":"SUBMIT & CONTINUE","submitQuiz","btn")+' '+button("BACK TO BRIEFING","home","btn ghost")+'</div></article></div></div>');$$("[data-lesson]").forEach(b=>b.onclick=()=>{lessonIndex=Number(b.dataset.lesson);renderLesson()});$$("[data-answer]").forEach(b=>b.onclick=()=>{quizChoice=Number(b.dataset.answer);$$("[data-answer]").forEach(x=>x.classList.toggle("selected",x===b))});}
+function submitQuiz(){if(quizChoice===null){toast("Select an answer first.");return}const l=lessons[lessonIndex];const f=$("#quizFeedback");if(quizChoice!==l.correct){f.textContent="Not quite. Review the lesson and try again.";f.style.color="var(--red)";return}if(!state.completedLessons.includes(lessonIndex)){state.completedLessons.push(lessonIndex);addReward(100,60)}f.textContent="Correct. Module completed — +100 credits and +60 XP.";f.style.color="var(--green)";quizChoice=null;if(lessonIndex<lessons.length-1){setTimeout(()=>{lessonIndex++;renderLesson()},850)}else{state.qualified=true;save();setTimeout(qualification,850)}}
+function qualification(){disposeScenes();screen('<section class="screen" style="text-align:center;padding-top:9vh"><div class="eyebrow" style="justify-content:center">ACADEMY ASSESSMENT / PASSED</div><div style="font-size:70px;color:var(--gold);margin:20px">✦</div><h1 style="font-size:clamp(54px,9vw,100px)">YOU ARE<br><em>QUALIFIED.</em></h1><p class="muted" style="max-width:550px;margin:20px auto">You have completed the SKYFORGE introductory aviation science course. Your flight-deck orientation is complete. Your pilot journey starts now.</p><div class="panel" style="max-width:420px;margin:25px auto"><div class="panel-title">CADET CERTIFICATION</div><h3>FLIGHT SCIENCE / LEVEL 01</h3><p class="muted">Six learning modules completed · Knowledge checks passed</p></div>'+button("ENTER THE HANGAR ↗","home","btn")+'</section>')}
+const aircraft=[
+ ["SKY-01","TRAINER",0,"Free","Starter trainer for learning the basics.",0x9eafbd],
+ ["SKY-02","FALCON",1000,"1,000 CR","Responsive light aircraft for progression.",0x6fa6bb],
+ ["SKY-03","VIPER",2500,"2,500 CR","Fictional high-performance class.",0x8d9caa],
+ ["SKY-04","RAPTOR",5000,"5,000 CR","Advanced handling challenge.",0x9e795c],
+ ["SKY-05","PHANTOM",8000,"8,000 CR","A precision flight platform.",0x8997bd],
+ ["SKY-06","THUNDER",12000,"12,000 CR","A powerful late-career aircraft.",0x9a9c70],
+ ["SKY-07","STORM",18000,"18,000 CR","A specialist challenge aircraft.",0x719b91],
+ ["SKY-08","DOMINATOR",30000,"30,000 CR","The ultimate fictional hangar unlock.",0xb18b72]
+];
+function home(){disposeScenes();screen('<div class="screen"><div class="home-head"><div><div class="eyebrow">PILOT OPERATIONS / MAIN BASE</div><h2>WELCOME TO THE <em>HANGAR.</em></h2><p>Your training continues. Select an operation below.</p></div><div class="panel"><div class="panel-title">PILOT STATUS</div><h3>'+state.rank+'</h3><p class="muted">'+state.xp+' XP · '+state.completedFlights+' flights completed</p></div></div><section class="home-hero"><div class="home-hero-copy"><div class="eyebrow">AIRCRAFT READY / '+aircraft[state.selected][0]+'</div><h2>YOUR SKY.<br><em>YOUR MISSION.</em></h2><p class="muted">The flight line is ready. Choose an aircraft, plan a sortie and build your pilot record.</p><div class="btn-row">'+button("OPEN FLIGHT OPERATIONS ↗","missions","btn")+' '+button("AIRCRAFT SHOP","shop","btn secondary")+'</div></div><div id="home3d" class="home-jet"></div></section><div class="dashboard-grid"><div class="dash-card" data-action="academy"><div class="dash-icon">⌁</div><h3>ACADEMY</h3><p>'+state.completedLessons.length+' / '+lessons.length+' modules complete</p><div class="progress-line"><i style="width:'+(state.completedLessons.length/lessons.length*100)+'%"></i></div></div><div class="dash-card" data-action="shop"><div class="dash-icon">✈</div><h3>AIRCRAFT SHOP</h3><p>'+state.owned.length+' of 8 aircraft unlocked</p></div><div class="dash-card" data-action="reward"><div class="dash-icon">◈</div><h3>DAILY REWARD</h3><p>Claim today's pilot supply credits.</p></div><div class="dash-card" data-action="records"><div class="dash-icon">★</div><h3>PILOT RECORD</h3><p>Best score: '+state.bestScore+' · '+state.completedFlights+' sorties</p></div></div></div>');$$("[data-action]").forEach(b=>b.onclick=()=>actions(b.dataset.action));const s=createScene($("#home3d"),{jetColor:aircraft[state.selected][5]});if(s)sceneInstances.push(s.cleanup)}
+function shop(){disposeScenes();screen('<div class="screen"><div class="home-head"><div><div class="eyebrow">AIRCRAFT DIVISION / PROCUREMENT</div><h2>BUILD YOUR <em>FLEET.</em></h2><p>Unlock fictional SKYFORGE aircraft with earned credits. Select an owned aircraft before flight.</p></div><div class="panel"><div class="panel-title">AVAILABLE CREDITS</div><h3 style="color:var(--gold)">◈ '+state.credits.toLocaleString("en-IN")+'</h3></div></div><div class="grid aircraft-shop">'+aircraft.map((a,i)=>'<article class="jet-card '+(state.selected===i?'selected':'')+'"><div class="jet-silhouette">✈</div><div class="eyebrow">AIRCRAFT / '+String(i+1).padStart(2,"0")+'</div><h3>'+a[0]+' <em>'+a[1]+'</em></h3><p>'+a[4]+'</p><div class="jet-price">◈ '+a[3]+'</div>'+ (state.owned.includes(i)?button(state.selected===i?"CURRENT AIRCRAFT":"SELECT AIRCRAFT","selectJet:'+i+'",state.selected===i?"btn secondary":"btn"):button("UNLOCK AIRCRAFT","buyJet:'+i+'","btn"))+'</article>').join("")+'</div><div class="btn-row">'+button("BACK TO HANGAR","home","btn ghost")+'</div></div>')}
+function missions(){disposeScenes();screen('<div class="screen"><div class="eyebrow">FLIGHT OPERATIONS / MISSION SELECT</div><h2 style="margin:10px 0">SELECT YOUR <em>SORTIE.</em></h2><p class="muted">Choose a training mission. Each sortie uses the same flight model with a different objective and environment.</p><div class="grid three-col" style="margin-top:24px"><article class="panel"><div class="eyebrow">MISSION 01 / DAY</div><div style="font-size:35px;color:var(--cyan);margin:20px 0">✈</div><h3>ROUTINE FLIGHT</h3><p class="muted">Take off, fly the route, line up with the runway and land safely. Earn a score based on handling and landing.</p>'+button("SELECT ROUTINE FLIGHT","fly:routine","btn")+'</article><article class="panel"><div class="eyebrow">MISSION 02 / ARCADE</div><div style="font-size:35px;color:var(--gold);margin:20px 0">⌖</div><h3>AIRSTRIKE CHALLENGE</h3><p class="muted">Fictional arcade mission: fly through checkpoints and tag glowing training drones. No real-world weapons or tactics.</p>'+button("SELECT AIRSTRIKE","fly:airstrike","btn")+'</article><article class="panel"><div class="eyebrow">MISSION 03 / NIGHT</div><div style="font-size:35px;color:#9dacee;margin:20px 0">☾</div><h3>NIGHT FLYING</h3><p class="muted">Fly with a dark environment, runway lights and illuminated cockpit instruments. Practise controlled approach and landing.</p>'+button("SELECT NIGHT FLIGHT","fly:night","btn")+'</article></div><div class="btn-row">'+button("BACK TO HANGAR","home","btn ghost")+'</div></div>')}
+function reward(){const t=todayKey();if(state.lastReward===t){toast("Today's reward has already been claimed on this device.");return}state.lastReward=t;state.streak+=1;addReward(250,25);screen('<div class="screen" style="text-align:center;padding-top:8vh"><div class="eyebrow" style="justify-content:center">DAILY PILOT SUPPLY</div><div style="font-size:75px;color:var(--gold);margin:20px">◈</div><h2>REWARD <em>RECEIVED.</em></h2><p class="muted">Your daily supply has been added to your local pilot profile.</p><div class="panel" style="max-width:390px;margin:25px auto"><h3 style="color:var(--gold);font-size:45px">+250 CR</h3><p>+25 XP · Streak: '+state.streak+' day(s)</p></div>'+button("RETURN TO HANGAR","home","btn")+'<p class="muted" style="max-width:520px;margin:25px auto 0">Prototype note: this daily limit is stored in this browser only. Clearing browser data or using another device can reset it. A real server-backed reward system will be needed to prevent abuse across devices.</p></div>')}
+function records(){disposeScenes();screen('<div class="screen"><div class="eyebrow">PILOT RECORD / SERVICE HISTORY</div><h2>YOUR <em>PROGRESS.</em></h2><div class="grid three-col" style="margin-top:22px"><div class="panel"><div class="panel-title">CURRENT RANK</div><h3>'+state.rank+'</h3><p class="muted">'+state.xp+' XP</p></div><div class="panel"><div class="panel-title">FLIGHTS COMPLETED</div><h3>'+state.completedFlights+'</h3><p class="muted">Recorded sorties</p></div><div class="panel"><div class="panel-title">BEST FLIGHT SCORE</div><h3>'+state.bestScore+'</h3><p class="muted">Personal best</p></div></div><div class="panel" style="margin-top:14px"><div class="panel-title">ACADEMY QUALIFICATION</div><h3>'+(state.qualified?"QUALIFIED":"IN TRAINING")+'</h3><p class="muted">'+state.completedLessons.length+' of '+lessons.length+' modules passed</p></div><div class="btn-row">'+button("BACK TO HANGAR","home","btn ghost")+'</div></div>')}
+function settings(){const old=$("#settingsModal");old?.remove();const el=document.createElement("div");el.id="settingsModal";el.className="modal-backdrop";el.innerHTML='<div class="modal"><div class="eyebrow">SYSTEM CONFIGURATION</div><h2>SETTINGS.</h2><div class="setting-row"><span>GRAPHICS QUALITY</span><select id="graphics"><option>low</option><option>medium</option><option>high</option></select></div><div class="setting-row"><span>UNITS</span><select id="units"><option value="metric">Metric (m / km/h)</option><option value="imperial">Imperial (ft / kt)</option></select></div><p>Lower graphics can help older phones. Changes apply when the next flight starts.</p><div class="btn-row">'+button("SAVE SETTINGS","saveSettings","btn")+' '+button("CLOSE","closeModal","btn ghost")+'</div><hr style="border-color:var(--line);margin:20px 0"><p>Resetting deletes local progress on this browser.</p>'+button("RESET LOCAL PROFILE","reset","btn danger")+'</div>';document.body.appendChild(el);$("#graphics").value=state.settings.graphics;$("#units").value=state.settings.units}
+let sim=null,flight=null,keys={},flightLoop=0,simRAF=0,held={},joystick={x:0,y:0};
+const controlNames=["PITCH UP","PITCH DOWN","ROLL LEFT","ROLL RIGHT","YAW LEFT","YAW RIGHT","THROTTLE +","THROTTLE −","AIRBRAKE","GEAR","FLAPS","BRAKES","ENGINE","CAMERA","INSTRUMENTS","AUTOPILOT","TRIM +","TRIM −","PAUSE","MISSION"];
+function flightStart(mode){disposeScenes();flight={mode,alt:300,speed:0,heading:90,pitch:0,roll:0,yaw:0,throttle:0,gear:true,flaps:1,brake:false,engine:true,paused:false,fuel:100,vertical:0,score:0,time:0,landed:false,targets:0,trim:0,external:false,cameraFollow:true};renderFlight()}
+function renderFlight(){const mode=flight.mode;const label={routine:"ROUTINE FLIGHT",airstrike:"AIRSTRIKE CHALLENGE",night:"NIGHT FLYING"}[mode];screen('<div class="screen flight-screen"><div class="flight-header"><div><div class="eyebrow">LIVE SORTIE / '+label+'</div><h2>FLIGHT <em>DECK.</em></h2></div><div class="flight-actions">'+button("Ⅱ PAUSE","pause","btn secondary")+button("EXIT SORTIE","exitFlight","btn ghost")+'</div></div><div class="flight-layout"><div class="sim-view"><div id="sim3d" class="sim-canvas"></div><div class="hud"><div class="hud-col"><div class="hud-box"><span>ALTITUDE MSL</span><b id="hudAlt">300</b> <small>m</small></div><div class="hud-box"><span>AGL</span><b id="hudAgl">300</b> <small>m</small></div><div class="hud-box"><span>AIRSPEED</span><b id="hudSpeed">0</b> <small>km/h</small></div></div><div class="hud-col"><div class="hud-box"><span>HEADING</span><b id="hudHeading">090</b><small>°</small></div><div class="hud-box"><span>MACH</span><b id="hudMach">0.00</b></div><div class="hud-box"><span>VERT. SPEED</span><b id="hudVS">0.0</b><small>m/s</small></div></div></div><div class="crosshair">＋</div><div id="missionBanner" class="mission-banner">ENGINE READY · INCREASE THROTTLE TO BEGIN TAXI</div></div><aside class="flight-sidebar"><div class="telemetry-panel"><div class="panel-title">FLIGHT TELEMETRY</div><div class="telemetry-grid"><div><span>G-FORCE</span><b id="gForce">1.0 G</b></div><div><span>ANGLE OF ATTACK</span><b id="aoa">0°</b></div><div><span>ENGINE RPM</span><b id="rpm">0</b></div><div><span>FUEL</span><b id="fuel">100%</b></div><div><span>GEAR / FLAPS</span><b id="gearState">DOWN / 1</b></div><div><span>STATUS</span><b id="status">READY</b></div></div><div class="throttle-control" style="margin-top:13px"><div class="throttle-label"><span>THROTTLE</span><b id="throttleText">0%</b></div><input id="throttle" type="range" min="0" max="100" value="0"></div></div><div class="control-pad"><h4>VIRTUAL JOYSTICK / PITCH + ROLL</h4><div class="joystick-wrap"><div id="joystick" class="joystick"><div class="stick" id="stick"></div></div></div></div><div class="control-pad"><h4>FLIGHT CONTROL SURFACES</h4><div class="control-grid">'+["PITCH UP","PITCH DN","ROLL L","ROLL R","YAW L","YAW R"].map((x,i)=>'<button class="control-btn" data-hold="'+["pitchUp","pitchDown","rollLeft","rollRight","yawLeft","yawRight"][i]+'">'+x+'</button>').join("")+'</div></div><div class="control-pad"><h4>AIRCRAFT SYSTEMS</h4><div class="control-grid">'+["AIRBRAKE","GEAR","FLAPS","BRAKES","ENGINE","CAMERA","INSTR.","AUTOPILOT","TRIM +","TRIM −","PAUSE","MISSION"].map((x,i)=>'<button class="control-btn" data-system="'+["airbrake","gear","flaps","brakes","engine","camera","instruments","autopilot","trimUp","trimDown","pause","mission"][i]+'">'+x+'</button>').join("")+'</div></div></aside></div><div class="instrument-row"><span class="mini-instrument">PITCH <b id="pitchVal">0°</b></span><span class="mini-instrument">ROLL <b id="rollVal">0°</b></span><span class="mini-instrument">WIND <b>CALM</b></span><span class="mini-instrument">MISSION <b>'+label+'</b></span></div></div>',"screen flight-screen");
+ sim=createScene($("#sim3d"),{follow:true,night:mode==="night",targets:mode==="airstrike",low:state.settings.graphics==="low",jetColor:aircraft[state.selected][5]});if(sim){sim.camera.position.set(0,4,10);sim.jet.position.set(0,2,6);sim.jet.rotation.y=Math.PI;sceneInstances.push(sim.cleanup)}
+ bindFlightControls();runFlightLoop();
 }
-
-let stages = [];
-try {
-  const heroStage = createStage("hero3d", { scale: 0.9 });
-  const hangarStage = createStage("hangar3d", { scale: 0.78, hangar: true });
-  stages = [heroStage, hangarStage].filter(Boolean);
-} catch (error) {
-  console.error("3D scene could not start:", error);
-  notify("3D preview could not start. Check your browser's WebGL support and internet connection.");
+function bindHold(){ $$("[data-hold]").forEach(b=>{const k=b.dataset.hold;const on=e=>{e.preventDefault();held[k]=true;b.classList.add("held")};const off=e=>{e.preventDefault();held[k]=false;b.classList.remove("held")};b.addEventListener("pointerdown",on);["pointerup","pointercancel","pointerleave"].forEach(ev=>b.addEventListener(ev,off))})}
+function bindFlightControls(){
+ bindHold();$("#throttle").oninput=e=>{flight.throttle=Number(e.target.value)/100};
+ const map={airbrake:()=>flight.airbrake=!flight.airbrake,gear:()=>flight.gear=!flight.gear,flaps:()=>flight.flaps=(flight.flaps+1)%4,brakes:()=>flight.brake=!flight.brake,engine:()=>flight.engine=!flight.engine,camera:()=>{flight.external=!flight.external;toast(flight.external?"External camera":"Cockpit chase view")},instruments:()=>{$$(".hud").forEach(x=>x.classList.toggle("hidden"))},autopilot:()=>flight.autopilot=!flight.autopilot,trimUp:()=>flight.trim=Math.min(10,flight.trim+1),trimDown:()=>flight.trim=Math.max(-10,flight.trim-1),pause:()=>pauseFlight(),mission:()=>toast("Mission: "+flight.mode+" · Complete the flight and land safely.")};
+ $$("[data-system]").forEach(b=>b.onclick=()=>{const f=map[b.dataset.system];if(f)f();if(b.dataset.system==="gear"||b.dataset.system==="flaps"||b.dataset.system==="engine"||b.dataset.system==="brakes")toast(b.dataset.system.toUpperCase()+" UPDATED")});
+ const joy=$("#joystick"),stick=$("#stick");let active=false;
+ const move=e=>{if(!active)return;const r=joy.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),lim=38;joystick.x=Math.max(-1,Math.min(1,dx/lim));joystick.y=Math.max(-1,Math.min(1,dy/lim));stick.style.left=(50+joystick.x*35)+"%";stick.style.top=(50+joystick.y*35)+"%"};
+ joy.onpointerdown=e=>{active=true;joy.setPointerCapture(e.pointerId);move(e)};joy.onpointermove=move;joy.onpointerup=joy.onpointercancel=()=>{active=false;joystick={x:0,y:0};stick.style.left="50%";stick.style.top="50%"};
+ window.onkeydown=e=>{keys[e.key.toLowerCase()]=true;if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(e.key.toLowerCase()))e.preventDefault();if(e.key==="Escape")pauseFlight()};
+ window.onkeyup=e=>{keys[e.key.toLowerCase()]=false};
 }
-
-document.querySelector("#enterHangar").addEventListener("click", () => {
-  document.querySelector("#hangar").scrollIntoView({ behavior: "smooth" });
-});
-document.querySelector("#startFlight").addEventListener("click", () => {
-  notify("SKY-01 selected. Full flight controls and physics are the next development module.");
-  document.querySelector("#instruments").scrollIntoView({ behavior: "smooth" });
-});
-document.querySelector("#academyInfo").addEventListener("click", () => {
-  document.querySelector("#academy").scrollIntoView({ behavior: "smooth" });
-});
-document.querySelector("#soundToggle").addEventListener("click", () => {
-  notify("Audio is planned for a later simulator update.");
-});
-
-// Prototype-only telemetry animation. Replace with physics-engine outputs in the flight module.
-let elapsed = 0;
-const telemetryTimer = window.setInterval(() => {
-  elapsed += 0.12;
-  const speed = Math.round(320 + Math.sin(elapsed) * 12);
-  const altitude = Math.round(1200 + Math.sin(elapsed * 0.45) * 18);
-  const heading = Math.round((90 + Math.sin(elapsed * 0.2) * 4 + 360) % 360);
-  document.querySelector("#speedValue").innerHTML = speed + ' <small>km/h</small>';
-  document.querySelector("#altitudeValue").innerHTML = altitude.toLocaleString("en-IN") + ' <small>m</small>';
-  document.querySelector("#heightValue").innerHTML = (altitude - 350).toLocaleString("en-IN") + ' <small>m</small>';
-  document.querySelector("#machValue").textContent = (speed / 1225).toFixed(2);
-  document.querySelector("#headingValue").innerHTML = String(heading).padStart(3, "0") + ' <small>°</small>';
-  document.querySelector("#verticalValue").innerHTML = (Math.cos(elapsed * 0.45) * 2.1).toFixed(1) + ' <small>m/s</small>';
-}, 900);
-
-window.addEventListener("pagehide", () => {
-  window.clearInterval(telemetryTimer);
-  stages.forEach(stage => stage.dispose());
-});
+function runFlightLoop(){cancelAnimationFrame(simRAF);let last=performance.now();function frame(now){simRAF=requestAnimationFrame(frame);if(!flight||flight.paused||!sim)return;const dt=Math.min((now-last)/1000,.05);last=now;stepFlight(dt);renderTelemetry();}simRAF=requestAnimationFrame(frame)}
+function stepFlight(dt){
+ const f=flight;if(!f.engine)f.throttle=Math.max(0,f.throttle-dt*.12);
+ const k=held, key=(name)=>!!keys[name];
+ const pitchInput=(k.pitchUp||key("w")||key("arrowup")?1:0)-(k.pitchDown||key("s")||key("arrowdown")?1:0)-joystick.y;
+ const rollInput=(k.rollRight||key("d")||key("arrowright")?1:0)-(k.rollLeft||key("a")||key("arrowleft")?1:0)+joystick.x;
+ const yawInput=(k.yawRight||key("e")?1:0)-(k.yawLeft||key("q")?1:0);
+ if(!f.autopilot){f.pitch=THREE.MathUtils.clamp(f.pitch+pitchInput*dt*32,-35,35);f.roll=THREE.MathUtils.clamp(f.roll+rollInput*dt*55,-65,65);f.yaw+=yawInput*dt*25}
+ else{f.pitch*=.97;f.roll*=.97}
+ if(key("shift"))f.throttle=Math.min(1,f.throttle+dt*.3);if(key("control"))f.throttle=Math.max(0,f.throttle-dt*.3);
+ const speedTarget=f.engine?f.throttle*760:0;const drag=f.airbrake?.8:1;f.speed+=(speedTarget*drag-f.speed)*dt*.22;
+ const lift=Math.max(0,(f.speed-110)/300)*Math.max(.15,Math.cos(f.pitch*Math.PI/180));
+ f.vertical=(f.pitch/35)*Math.max(0,f.speed/90)*1.7+(lift-.7)*2.0;
+ if(f.speed<110)f.vertical=Math.min(f.vertical,-2.5);
+ f.alt=Math.max(0,f.alt+f.vertical*dt*5);
+ f.heading=(f.heading+f.roll*dt*.38+f.yaw*dt+360)%360;
+ f.fuel=Math.max(0,f.fuel-dt*(.012+f.throttle*.045));
+ f.time+=dt;f.score+=dt*(f.speed>170?1:0);
+ if(f.mode==="airstrike"&&sim?.targets){sim.targets.forEach((t,i)=>{if(!t.userData.hit&&f.time>7+i*8&&Math.abs(f.heading-(70+i*8))<25&&f.alt>150){t.userData.hit=true;t.material.color.set(0x64df9a);f.targets++;f.score+=250;toast("Training drone tagged · +250 score")}})}
+ if(sim){const j=sim.jet;j.position.y=2+f.alt*.003;j.rotation.z=-f.roll*Math.PI/180*.45;j.rotation.x=f.pitch*Math.PI/180*.35;j.rotation.y=Math.PI+f.heading*Math.PI/180*.1;if(sim.camera){sim.camera.position.x=THREE.MathUtils.lerp(sim.camera.position.x,Math.sin(f.heading*Math.PI/180)*7,.03);sim.camera.position.y=THREE.MathUtils.lerp(sim.camera.position.y,4+f.pitch*.04,.03);sim.camera.lookAt(j.position)}}
+ const onGround=f.alt<=0.5;
+ if(onGround&&f.speed>0&&f.speed<80&&f.time>10&&!f.landed){finishFlight()}
+}
+function renderTelemetry(){const f=flight;if(!f)return;const set=(id,v)=>{const e=$("#"+id);if(e)e.textContent=v};const units=state.settings.units;const alt=units==="imperial"?Math.round(f.alt*3.28084):Math.round(f.alt);const speed=units==="imperial"?Math.round(f.speed*.539957):Math.round(f.speed);set("hudAlt",alt.toLocaleString());set("hudAgl",alt.toLocaleString());set("hudSpeed",speed);set("hudHeading",String(Math.round(f.heading)).padStart(3,"0"));set("hudMach",(f.speed/1225).toFixed(2));set("hudVS",f.vertical.toFixed(1));set("gForce",(1+Math.abs(f.pitch)*.012).toFixed(1)+" G");set("aoa",Math.round(f.pitch+f.trim)+"°");set("rpm",Math.round(f.throttle*10000));set("fuel",Math.round(f.fuel)+"%");set("gearState",(f.gear?"DOWN":"UP")+" / "+f.flaps);set("status",!f.engine?"OFF":f.speed<100?"TAXI":"AIRBORNE");set("throttleText",Math.round(f.throttle*100)+"%");set("pitchVal",Math.round(f.pitch)+"°");set("rollVal",Math.round(f.roll)+"°");const banner=$("#missionBanner");if(banner){if(f.mode==="routine")banner.textContent=f.alt<20&&f.speed<100?"RUNWAY / LANDING ROLL":f.alt<15?"TAKE-OFF / INCREASE POWER":"ROUTE / TAKE OFF, FLY AND RETURN TO LAND";if(f.mode==="night")banner.textContent="NIGHT OPS / FOLLOW INSTRUMENTS AND RUNWAY LIGHTS";if(f.mode==="airstrike")banner.textContent="ARCADE TRAINING / TAGGED DRONES "+f.targets+"/5 · THEN RETURN TO BASE"}}
+function pauseFlight(){if(!flight)return;flight.paused=!flight.paused;if(flight.paused){const el=document.createElement("div");el.id="pauseModal";el.className="modal-backdrop";el.innerHTML='<div class="modal"><div class="eyebrow">SORTIE SUSPENDED</div><h2>FLIGHT <em>PAUSED.</em></h2><p>Your current local flight state is held while paused.</p><div class="btn-row">'+button("RESUME FLIGHT","resume","btn")+' '+button("END SORTIE","exitFlight","btn ghost")+'</div></div>';document.body.appendChild(el)}else $("#pauseModal")?.remove()}
+function finishFlight(){if(!flight||flight.landed)return;flight.landed=true;flight.paused=true;cancelAnimationFrame(simRAF);const f=flight;const landingBonus=f.gear?350:0,modeBonus=f.mode==="airstrike"?f.targets*250:0;const score=Math.round(f.score+landingBonus+modeBonus+(f.alt<15?300:0));const rating=score>1800?"A":score>900?"B":score>400?"C":"D";state.completedFlights++;state.bestScore=Math.max(state.bestScore,score);addReward(Math.max(100,Math.round(score/5)),Math.max(30,Math.round(score/12)));disposeScenes();flight=null;screen('<div class="screen" style="text-align:center;padding-top:7vh"><div class="eyebrow" style="justify-content:center">SORTIE REPORT / FLIGHT COMPLETE</div><div style="font:110px Barlow Condensed;color:var(--gold);margin:10px">'+rating+'</div><h2>MISSION <em>COMPLETE.</em></h2><p class="muted">Your flight has been recorded in your local pilot log.</p><div class="grid three-col" style="max-width:700px;margin:25px auto"><div class="panel"><div class="panel-title">FLIGHT SCORE</div><h3>'+score+'</h3></div><div class="panel"><div class="panel-title">DRONES TAGGED</div><h3>'+f.targets+'/5</h3></div><div class="panel"><div class="panel-title">REWARD</div><h3 style="color:var(--gold)">+'+Math.max(100,Math.round(score/5))+' CR</h3></div></div><p class="muted">Landing gear '+(f.gear?"down":"up")+' · Fuel remaining '+Math.round(f.fuel)+'%</p>'+button("RETURN TO HANGAR","home","btn")+'</div>')}
+function exitFlight(){cancelAnimationFrame(simRAF);disposeScenes();flight=null;$("#pauseModal")?.remove();missions()}
+function actions(action){if(action.startsWith("fly:")){flightStart(action.split(":")[1]);return}if(action.startsWith("buyJet:")){const i=Number(action.split(":")[1]),a=aircraft[i];if(state.credits<a[2]){toast("Not enough credits. Complete lessons and flights to earn more.");return}state.credits-=a[2];state.owned.push(i);state.selected=i;save();toast(a[0]+" "+a[1]+" unlocked.");shop();return}if(action.startsWith("selectJet:")){state.selected=Number(action.split(":")[1]);save();shop();return}switch(action){case"begin":if(state.qualified)home();else academy();break;case"home":home();break;case"academy":academy();break;case"shop":shop();break;case"missions":missions();break;case"reward":reward();break;case"records":records();break;case"submitQuiz":submitQuiz();break;case"pause":pauseFlight();break;case"resume":flight.paused=false;$("#pauseModal")?.remove();break;case"exitFlight":exitFlight();break;case"saveSettings":state.settings.graphics=$("#graphics").value;state.settings.units=$("#units").value;save();$("#settingsModal")?.remove();toast("Settings saved.");break;case"closeModal":$("#settingsModal")?.remove();break;case"reset":if(confirm("Delete all SKYFORGE progress saved in this browser?")){localStorage.removeItem(STORE);state=defaultState();$("#settingsModal")?.remove();landing();updateTop()}break}}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-action]");if(b)actions(b.dataset.action)});
+$("#brandHome").onclick=e=>{e.preventDefault();home()};
+$("#settingsOpen").onclick=settings;
+if(state.qualified)home();else landing();
+updateTop();
