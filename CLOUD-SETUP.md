@@ -34,3 +34,16 @@ Clients may submit a bounded flight telemetry record, but cannot write leaderboa
 ## Credentials and deployment
 
 The Firebase web config is a client identifier, not an Admin secret, but restrict API key usage in Google Cloud. Cloud Functions require a Firebase project with billing enabled for the relevant plan. The live cloud features cannot be verified until the project is configured and deployed by the project owner.
+
+## Enable the live AI aviation instructor
+
+The instructor calls the OpenAI Responses API only from a Firebase Cloud Function. The OpenAI key is never placed in browser JavaScript.
+
+1. Create an OpenAI API key in the OpenAI API platform and keep it private.
+2. In the repository's Firebase project, store it as a Cloud Secret:
+   `firebase functions:secrets:set OPENAI_API_KEY`
+3. Deploy the callable tutor and the leaderboard function:
+   `firebase deploy --only functions:skyforgeTutor,functions:verifyFlightAndUpdateLeaderboard`
+4. Sign in to SKYFORGE with Google, open Smart Instructor, and ask a question.
+
+The callable requires Firebase Authentication, limits each account to 12 tutor calls per minute, and sends a bounded recent conversation to the Responses API. The current server model setting is `gpt-6.3-astra`. OpenAI API usage is billed separately from a ChatGPT subscription. The AI instructor remains unavailable until the secret is configured and the function is deployed.
