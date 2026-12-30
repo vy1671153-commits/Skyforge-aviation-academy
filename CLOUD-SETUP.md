@@ -4,6 +4,14 @@ SKYFORGE's cloud layer is optional. The original offline game remains available 
 
 ## Configure Google sign-in and Firestore
 
+Install the Firebase CLI, sign in, and select your project before deployment:
+
+```bash
+npm install -g firebase-tools
+firebase login
+firebase use --add
+```
+
 1. Create a Firebase project at https://console.firebase.google.com/.
 2. Add a Web App and copy its Firebase web configuration into `firebase-config.js`.
 3. In Authentication -> Sign-in method, enable Google.
