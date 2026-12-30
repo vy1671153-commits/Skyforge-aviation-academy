@@ -38,7 +38,6 @@ function createScene(host,opts={}){
  scene.add(new THREE.HemisphereLight(opts.night?0x24334d:0xc6e7ff,0x263342,opts.night?.55:1.8));
  const sun=new THREE.DirectionalLight(opts.night?0x6d88c4:0xffffff,opts.night?.35:2.5);sun.position.set(-15,25,12);scene.add(sun);
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshStandardMaterial({color:opts.night?0x07111c:0x263c38,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.5;scene.add(ground);
- if(opts.scenery&&opts.scenery!=="standard"){const palettes={alpine:[0x506b68,0xd6e4e8],coastal:[0x17627c,0x4b8272],desert:[0x9b744e,0xd2b078],city:[0x303d50,0x697b8a]};const p=palettes[opts.scenery]||palettes.alpine;ground.material.color.setHex(p[0]);for(let n=0;n<12;n++){let mesh;if(opts.scenery==="city"){mesh=new THREE.Mesh(new THREE.BoxGeometry(4+(n%3),5+(n%5)*2,4),new THREE.MeshStandardMaterial({color:p[1],roughness:.9}));mesh.position.set((n%2?1:-1)*(18+Math.floor(n/2)*9),2.5+(n%5),-45-n*13)}else{mesh=new THREE.Mesh(new THREE.ConeGeometry(7+(n%3)*2,18+(n%4)*7,7),new THREE.MeshStandardMaterial({color:n%2?p[0]:p[1],roughness:1}));mesh.position.set((n%2?1:-1)*(22+Math.floor(n/2)*8),7,-55-n*16)}scene.add(mesh)}}
  const runway=new THREE.Mesh(new THREE.PlaneGeometry(13,170),new THREE.MeshStandardMaterial({color:0x333b45,roughness:.95}));runway.rotation.x=-Math.PI/2;runway.position.set(0,-.47,-24);scene.add(runway);
  for(let i=0;i<15;i++){const mark=new THREE.Mesh(new THREE.PlaneGeometry(.35,4),new THREE.MeshBasicMaterial({color:opts.night?0xffd56b:0xdce5e8}));mark.rotation.x=-Math.PI/2;mark.position.set(0,-.44,48-i*10);scene.add(mark)}
  for(const x of [-7.3,7.3])for(let i=0;i<18;i++){const lamp=new THREE.Mesh(new THREE.SphereGeometry(.13,8,8),new THREE.MeshBasicMaterial({color:opts.night?0xffd46b:0x65dbea}));lamp.position.set(x,-.1,55-i*9);scene.add(lamp);if(opts.night){const l=new THREE.PointLight(0xffc76a,1.5,9);l.position.copy(lamp.position);scene.add(l)}}
@@ -49,6 +48,20 @@ function createScene(host,opts={}){
  let disposed=false,raf;function loop(){if(disposed)return;raf=requestAnimationFrame(loop);if(controls)controls.update();renderer.render(scene,camera)}loop();
  const cleanup=()=>{disposed=true;cancelAnimationFrame(raf);ro.disconnect();controls?.dispose();renderer.dispose();host.replaceChildren()};
  return {scene,camera,renderer,jet,targets,cleanup};
+}
+function applySceneryPreset(scene,type){
+ const old=scene.getObjectByName("sfScenery");if(old)scene.remove(old);if(!type||type==="standard")return;
+ const group=new THREE.Group();group.name="sfScenery";
+ const palette={alpine:[0x506b68,0xd6e4e8],coastal:[0x17627c,0x4b8272],desert:[0x9b744e,0xd2b078],city:[0x303d50,0x697b8a]};
+ const p=palette[type]||palette.alpine;
+ for(let n=0;n<16;n++){let mesh;if(type==="city"){mesh=new THREE.Mesh(new THREE.BoxGeometry(4+(n%3),5+(n%5)*2,4),new THREE.MeshStandardMaterial({color:p[1],roughness:.9}));mesh.position.set((n%2?1:-1)*(18+Math.floor(n/2)*9),2.5+(n%5),-45-n*13)}else{mesh=new THREE.Mesh(new THREE.ConeGeometry(7+(n%3)*2,18+(n%4)*7,7),new THREE.MeshStandardMaterial({color:n%2?p[0]:p[1],roughness:1}));mesh.position.set((n%2?1:-1)*(22+Math.floor(n/2)*8),7,-55-n*16)}group.add(mesh)}
+ scene.add(group);scene.background.setHex(type==="coastal"?0x6aa2bb:type==="desert"?0xb98d5d:type==="city"?0x5e7082:0x7592a0);
+}
+function applyWeatherVisuals(scene,type){
+ const colors={calm:0x091827,cloudy:0x4b5968,crosswind:0x486779,rain:0x344b5e,fog:0x9aa9b4,turbulence:0x3c4d5c};
+ scene.background.setHex(colors[type]||colors.calm);scene.fog.color.setHex(colors[type]||colors.calm);scene.fog.near=type==="fog"?5:35;scene.fog.far=type==="fog"?65:type==="rain"?105:170;
+ const old=scene.getObjectByName("sfWeatherFx");if(old)scene.remove(old);
+ if(type==="rain"||type==="turbulence"){const group=new THREE.Group();group.name="sfWeatherFx";const pts=[];for(let n=0;n<260;n++)pts.push((Math.random()-.5)*100,Math.random()*45,(Math.random()-.5)*130);const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(pts,3));group.add(new THREE.Points(geo,new THREE.PointsMaterial({color:0xb9d7e8,size:type==="rain"?.18:.28,transparent:true,opacity:.5})));scene.add(group)}
 }
 function landing(){disposeScenes();screen('<section class="screen landing"><div class="landing-copy"><div class="eyebrow">THE NEXT GENERATION FLIGHT ACADEMY</div><div class="hero-label">FLIGHT SYSTEM / 001</div><h1>OWN THE<br><em>SKY.</em></h1><p class="sub">Master the science behind flight. Learn the cockpit. Earn your wings in a fictional, interactive aviation world built for curious future pilots.</p><div class="btn-row">'+button("BEGIN YOUR TRAINING ↗","begin","btn")+' '+button("HOW IT WORKS","how","btn ghost")+'</div><div class="feature-strip"><span><b>08</b> AIRCRAFT</span><span><b>03</b> FLIGHT MODES</span><span><b>20</b> FLIGHT CONTROLS</span><span><b>01</b> PILOT JOURNEY</span></div></div><div class="landing-visual"><div id="landing3d" class="three-stage"></div><div class="stage-caption"><span>SKY-01 / TRAINER</span><span>DRAG TO ROTATE</span></div></div></section>');const s=createScene($("#landing3d"));if(s)sceneInstances.push(s.cleanup);$("#how")?.addEventListener("click",()=>toast("Complete the aviation academy, qualify, then fly missions and unlock aircraft."))}
 const lessons=[
