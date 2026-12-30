@@ -89,7 +89,7 @@ function career(){
 }
 function environmentCentre(){
  const items=[["CLEAR","Good visibility; baseline educational conditions."],["CROSSWIND","Crosswind changes runway-relative alignment and requires aircraft-specific technique."],["FOG","Reduced visibility affects visual references."],["RAIN","Wet surfaces and precipitation can affect visibility and runway performance."],["TURBULENCE","Irregular air motion causes changing aircraft loads and attitude."],["HIGH DENSITY ALTITUDE","Lower air density generally reduces lift and engine performance."]];
- openScreen("ENVIRONMENT CENTRE","FLIGHT SCIENCE / WEATHER AWARENESS",'<div class="sf-mission-grid">'+items.map((x,i)=>'<article class="sf-panel"><div class="sf-kicker">CONDITION / '+String(i+1).padStart(2,"0")+'</div><h3>'+x[0]+'</h3><p>'+x[1]+'</p></article>').join("")+'</div><p class="sf-disclaimer">This is a learning and briefing centre. It does not alter the existing simulator's weather or flight model.</p>');
+ openScreen("ENVIRONMENT CENTRE","FLIGHT SCIENCE / WEATHER AWARENESS",'<div class="sf-mission-grid">'+items.map((x,i)=>'<article class="sf-panel"><div class="sf-kicker">CONDITION / '+String(i+1).padStart(2,"0")+'</div><h3>'+x[0]+'</h3><p>'+x[1]+'</p></article>').join("")+'</div><p class="sf-disclaimer">This is a learning and briefing centre. It does not alter the existing simulator weather or flight model.</p>');
 }
 let recorderTimer=null,flightSamples=[],wasFlying=false;
 function startRecorder(){
