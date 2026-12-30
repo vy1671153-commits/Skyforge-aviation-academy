@@ -151,6 +151,7 @@ function stepFlight(dt){
  const yawInput=(k.yawRight||key("e")?1:0)-(k.yawLeft||key("q")?1:0);
  if(!f.autopilot){if(f.physicsMode!=="advanced"){f.pitch=THREE.MathUtils.clamp(f.pitch+pitchInput*dt*32,-35,35);f.roll=THREE.MathUtils.clamp(f.roll+rollInput*dt*55,-65,65)}f.yaw+=yawInput*dt*25}
  else{f.pitch*=.97;f.roll*=.97}
+ if(sim?.jet?.userData.gearParts){const tr=f.gearTransition;let down=f.gear?1:0;if(tr){const t=THREE.MathUtils.clamp((performance.now()-tr.start)/2000,0,1),ease=t*t*(3-2*t);down=(tr.from?1:0)+((tr.to?1:0)-(tr.from?1:0))*ease;if(t>=1)f.gearTransition=null}for(const part of sim.jet.userData.gearParts){part.position.y=-.08-.55*down;part.scale.setScalar(.72+.28*down)}}
  if(f.physicsMode==="advanced"){if(key("shift"))f.throttle=Math.min(1,f.throttle+dt*.3);if(key("control"))f.throttle=Math.max(0,f.throttle-dt*.3);const landed=stepAdvancedFlight(f,dt,{pitchInput:f.autopilot?0:pitchInput,rollInput:f.autopilot?0:rollInput,yawInput:f.autopilot?0:yawInput,sim});if(f.mode==="airstrike"&&sim?.targets){sim.targets.forEach((t,i)=>{if(!t.userData.hit&&f.time>7+i*8&&Math.abs(f.heading-(70+i*8))<25&&f.alt>150){t.userData.hit=true;t.material.color.set(0x64df9a);f.targets++;f.score+=250;toast("Training drone tagged · +250 score")}})}if(landed)finishFlight();return}
  if(key("shift"))f.throttle=Math.min(1,f.throttle+dt*.3);if(key("control"))f.throttle=Math.max(0,f.throttle-dt*.3);
  const speedTarget=f.engine?f.throttle*760:0;const drag=f.airbrake?.8:1;f.speed+=(speedTarget*drag-f.speed)*dt*.22;if(f.brake&&f.alt<3)f.speed=Math.max(0,f.speed-dt*95);
