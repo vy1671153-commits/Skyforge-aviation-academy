@@ -1,54 +1,53 @@
-# SKYFORGE — Aviation Academy
+# SKYFORGE — Aviation Academy & Flight Simulator
 
-SKYFORGE is a mobile-friendly 3D aviation academy and fighter jet flight simulator featuring realistic flight mechanics, cockpit instruments, 20 controls, aircraft hangars, unlockable jets, training lessons, pilot progression, and routine, combat, and night flight missions.
+SKYFORGE is a mobile-first educational aviation academy and fictional 3D flight-simulation game. This branch contains a much larger playable prototype covering the academy-to-hangar-to-flight progression.
 
-## Project direction
+## Implemented in this branch
 
-SKYFORGE is intended to grow into a complete educational aviation platform and fictional flight-simulation game. The feature plan includes:
+- Grand landing screen and interactive 3D aircraft preview.
+- Six aviation-science learning modules with knowledge checks and a qualification screen.
+- Pilot profile, XP, ranks, flight records and credits.
+- Eight fictional aircraft in an unlockable hangar shop.
+- Daily reward claim with a one-per-local-calendar-day check in browser storage.
+- Three mission choices: routine flight, fictional arcade airstrike challenge, and night flying.
+- Three.js 3D flight scene, runway, runway lights, simple aircraft motion and five fictional training-drone targets.
+- Flight-deck telemetry: altitude, AGL, airspeed, Mach, heading, vertical speed, G indication, angle of attack, RPM, fuel, gear and flaps.
+- Touch joystick, throttle slider, keyboard support and 20 named controls / control actions.
+- Pause, settings, low/medium/high graphics selection, metric/imperial display preference and local progress save.
 
-- Responsive, mobile-first interface with landscape flight gameplay.
-- 3D hangar and fictional aircraft collection with unlock progression.
-- Flight deck telemetry: altitude (MSL), height above ground (AGL), airspeed, Mach, heading, vertical speed, attitude, engine and navigation indications.
-- A 20-control touch interface using virtual joysticks, sliders and buttons.
-- Flight dynamics for pitch, roll, yaw, throttle, lift, drag, engine response, fuel, flaps, landing gear, brakes and environmental effects.
-- Routine flight, fictional arcade combat challenges and night-flight missions.
-- Aviation academy lessons, assessments, pilot profile, achievements and progression.
-- Daily rewards and persistent player data, with a secure backend planned for shared accounts and server-side reward limits.
+## Important prototype boundaries
 
-## Current prototype
+This is a substantial browser-game prototype, not a certified or aerodynamically validated simulator. The current flight model is deliberately simplified for game interaction; its G indication, angle of attack, atmosphere, lift, drag and aircraft performance are illustrative approximations. The runway/terrain is a simple scene, and landing completion is detected by a basic game condition. The arcade mission uses fictional glowing training targets and does not model real-world weapons or tactics.
 
-The initial version contains a responsive landing page, a procedural low-poly fictional trainer aircraft rendered with Three.js, a 3D hangar preview with touch/mouse orbit controls, and a demonstration flight-deck dashboard.
+The daily reward is limited using local browser storage only. It is **not** a server-controlled anti-cheat system: clearing browser data, changing devices or manipulating local storage can bypass it. A production shared account, cloud save and secure daily reward require a backend, authentication, database and server-side validation.
 
-**Prototype notice:** the displayed telemetry is illustrative and animated. It is not yet connected to flight physics. The complete simulator, all 20 controls, mission logic, aircraft unlock economy, accounts and secure daily rewards are planned development modules—not features claimed as complete in this first commit.
+## Run
 
-## Run locally
-
-You can serve the project with any simple static web server. Because the 3D scene uses JavaScript ES modules, opening `index.html` directly as a local file may be blocked by browser security rules.
-
-For example, with Python installed:
+Serve the repository root with a static web server. ES modules generally do not run when the HTML file is opened directly as a `file://` URL.
 
 ```bash
 python -m http.server 8000
 ```
 
-Then open `http://localhost:8000` in a modern browser.
+Open `http://localhost:8000` in a modern browser with WebGL and internet access. Three.js and fonts are loaded from CDNs.
 
-Three.js and OrbitControls are loaded from jsDelivr, and the display font is loaded from Google Fonts, so an internet connection is needed for those external assets.
+## GitHub Pages
 
-## Deployment
+In repository Settings → Pages, select **Deploy from a branch**, branch **main** (or merge this branch first), folder **/(root)**, then Save.
 
-The project is structured for GitHub Pages. In the repository settings, open **Pages**, choose **Deploy from a branch**, select **main** and **/(root)**, then save.
+## Controls
 
-## Technology
+Touch: use the on-screen joystick, throttle slider and flight-control buttons.
 
-- HTML, CSS and JavaScript modules
-- Three.js for real-time 3D graphics
-- GitHub for source control and GitHub Pages for static hosting
+Keyboard:
+- W / S or arrow up / down: pitch
+- A / D or arrow left / right: roll
+- Q / E: yaw
+- Shift / Control: throttle up / down
+- Escape: pause
 
-## Safety and scope
+The on-screen 20-control panel also includes airbrake, gear, flaps, brakes, engine, camera, instruments, autopilot, trim, pause and mission information.
 
-SKYFORGE is an educational fictional simulation. It is not a certified flight-training device and must not be used for real-world aviation decisions. Aircraft names and performance in the game are fictional.
+## Safety
 
-## License
-
-This repository is intended to use the MIT License. Add the standard MIT license file through GitHub's repository license option if it has not already been added.
+SKYFORGE is an educational fictional game, not real-world pilot training. It must not be used for aircraft operation, navigation, weapons training or aviation decisions. All aircraft names and performance are fictional.
