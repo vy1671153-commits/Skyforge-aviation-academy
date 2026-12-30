@@ -46,17 +46,11 @@ Paint finishes: original, arctic white, midnight blue, crimson and emerald.
 Wing markings: none, cyan, orange and white.
 The selected appearance is stored separately from the original game progress and appears in the hangar and simulator.
 
-## Conversational AI aviation instructor
-
-The Smart Instructor screen now supports multi-turn conversational tutoring through an authenticated Firebase callable Cloud Function and the OpenAI Responses API. The browser never receives the OpenAI API key. The server limits requests per account and uses a safety-focused aviation science tutor instruction. If the cloud service is not configured, the screen explains the missing connection and can show a small offline study note; it does not pretend that the offline note is generative AI.
-
-To activate the live AI, configure the Firebase Web App, enable Google sign-in, set the `OPENAI_API_KEY` Firebase Secret, and deploy the `skyforgeTutor` callable. See `CLOUD-SETUP.md`.
-
 ## Google account, squadron rooms and leaderboard
 
 The optional Firebase layer includes:
-- Google sign-in via Firebase Authentication.
-- Create/join six-character squadron rooms.
+- Firebase Anonymous Authentication for guest access (no Google account required).
+- Join one global lobby; there are no room codes.
 - Live roster and flight telemetry updates between authenticated members.
 - A Firestore leaderboard whose documents are written by a Cloud Function, not directly by the browser.
 - Firestore security rules that prevent client writes to leaderboard entries.
@@ -66,11 +60,16 @@ This is a first multiplayer milestone: members share a room and telemetry, but a
 
 ## Setup required
 
-Fill in `firebase-config.js` with the Firebase Web App configuration, enable Google sign-in, add the GitHub Pages host to Firebase authorized domains, create Firestore, and deploy:
-`firebase deploy --only firestore:rules,functions`
+Fill in `firebase-config.js` with the Firebase Web App configuration, enable Anonymous Authentication, add the GitHub Pages host to Firebase authorized domains, create Firestore, and deploy:
+`firebase deploy --only firestore:rules,functions:verifyFlightAndUpdateLeaderboard`
 
 See `CLOUD-SETUP.md`. No service-account key belongs in the static website.
 
 ## Automated tests
 
 `npm test` tests atmosphere trends, lift/drag coefficient behaviour, stall penalty, weather presets, crosswind drift, rain drag and finite integration telemetry. Eight tests currently pass in the local Node run. GitHub Actions also syntax-checks the JavaScript modules. Passing unit tests does not replace browser/device, mobile performance, Google OAuth or multiplayer integration testing.
+
+
+## Hosting and AI scope
+
+The website is hosted with GitHub Pages. Firebase Hosting and Firebase App Hosting are not used or configured by this project. The AI instructor and its OpenAI/Firebase callable integration have been removed from the app and Cloud Functions. No OpenAI API key or AI tutor deployment is required.
