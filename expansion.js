@@ -1,4 +1,4 @@
-import { showCloudHub, askSkyforgeTutor } from "./cloud-multiplayer.js";
+import { showCloudHub } from "./cloud-multiplayer.js";
 /* SKYFORGE additive expansion pack. Existing game.js and save data remain intact. */
 (()=>{
 "use strict";
@@ -44,12 +44,12 @@ function openScreen(title,kicker,content){
 function addDashboardCards(){
  const grid=$(".dashboard-grid");if(!grid||$("#sfExpansionCards"))return;
  const wrap=document.createElement("div");wrap.id="sfExpansionCards";wrap.className="sf-card-grid";
- const cards=[["◉","AERODYNAMICS LAB","Experiment with airflow, lift and drag.","lab"],["⌖","MISSION CENTRE","Explore additional flight challenge briefings.","missions"],["✦","SMART INSTRUCTOR","Ask questions and review learning concepts.","instructor"],["▤","FLIGHT RECORDER","Review recorded telemetry and flight history.","recorder"],["★","CAREER & AWARDS","Promotions, achievements and pilot statistics.","career"],["◎","ENVIRONMENT CENTRE","Study weather, visibility and flight conditions.","environment"],["⌘","SQUADRON NETWORK","Guest access, one global multiplayer lobby and leaderboard.","cloud"],["✧","AIRCRAFT CUSTOMISER","Choose your aircraft paint and wing markings.","customizer"]];
+ const cards=[["◉","AERODYNAMICS LAB","Experiment with airflow, lift and drag.","lab"],["⌖","MISSION CENTRE","Explore additional flight challenge briefings.","missions"],["▤","FLIGHT RECORDER","Review recorded telemetry and flight history.","recorder"],["★","CAREER & AWARDS","Promotions, achievements and pilot statistics.","career"],["◎","ENVIRONMENT CENTRE","Study weather, visibility and flight conditions.","environment"],["⌘","SQUADRON NETWORK","Guest access, one global multiplayer lobby and leaderboard.","cloud"],["✧","AIRCRAFT CUSTOMISER","Choose your aircraft paint and wing markings.","customizer"]];
  wrap.innerHTML=cards.map(c=>'<button class="sf-card" data-sf="'+c[3]+'"><span>'+c[0]+'</span><b>'+c[1]+'</b><small>'+c[2]+'</small></button>').join("");
  grid.insertAdjacentElement("afterend",wrap);
  wrap.addEventListener("click",e=>{const b=e.target.closest("[data-sf]");if(b)route(b.dataset.sf)});
 }
-function route(name){({lab,missions:missionCentre,instructor,recorder,career,environment:environmentCentre,cloud:cloudHub,customizer,editName}[name]||(()=>{}))()}
+function route(name){({lab,missions:missionCentre,recorder,career,environment:environmentCentre,cloud:cloudHub,customizer,editName}[name]||(()=>{}))()}
 function customizer(){
  const saved=(()=>{try{return {...{paint:"default",marking:"none"},...JSON.parse(localStorage.getItem("skyforge-livery-v1")||"{}")}}catch{return {paint:"default",marking:"none"}}})();
  openScreen("AIRCRAFT CUSTOMISER","HANGAR / PERSONAL AIRCRAFT APPEARANCE",'<section class="sf-panel"><h3>PERSONALISE YOUR AIRCRAFT</h3><p>Choose a paint finish and optional wing markings. These settings are saved separately and do not affect aircraft performance or ownership.</p><label>PAINT FINISH</label><select id="sfLiveryPaint"><option value="default">Original aircraft paint</option><option value="arctic">Arctic white</option><option value="midnight">Midnight blue</option><option value="crimson">Crimson</option><option value="emerald">Emerald</option></select><label>WING MARKINGS</label><select id="sfLiveryMark"><option value="none">No markings</option><option value="cyan">Cyan stripe</option><option value="orange">Orange stripe</option><option value="white">White stripe</option></select><button class="sf-primary" id="sfSaveLivery">SAVE AIRCRAFT APPEARANCE</button></section>');
@@ -72,27 +72,6 @@ function missionCentre(){
  openScreen("MISSION CENTRE","OPERATIONS / CHALLENGE BRIEFINGS",'<div class="sf-mission-grid">'+missions.map((m,i)=>'<article class="sf-panel"><div class="sf-kicker">BRIEFING / '+String(i+1).padStart(2,"0")+'</div><h3>'+m[0]+'</h3><p>'+m[1]+'</p><button class="sf-primary" data-launch="'+m[2]+'">OPEN EXISTING SIMULATOR</button></article>').join("")+'</div><p class="sf-disclaimer">These are additional briefings using the existing three flight modes. They do not claim new flight physics or mission-specific scoring.</p>');
  $$("[data-launch]").forEach(b=>b.onclick=()=>{const original=$('[data-action="fly:'+b.dataset.launch+'"]');if(original)original.click();else{const mode=b.dataset.launch;$("#brandHome")?.click();setTimeout(()=>{$('[data-action="missions"]')?.click();setTimeout(()=>$('[data-action="fly:'+mode+'"]')?.click(),180)},180)}});
 }
-const knowledge=[
- [/bernoulli|pressure|continuity/,"Bernoulli's equation relates pressure, velocity and height along a streamline under ideal-flow assumptions. Continuity expresses conservation of mass flow. These principles help explain airflow and pressure distribution."],
- [/lift|aerofoil|airfoil|wing/,"Lift is the aerodynamic force perpendicular to relative airflow. A useful model is L = ½ρV²SCₗ. Lift depends on air density, speed, wing area and lift coefficient."],
- [/drag/,"Drag opposes relative airflow. Parasite drag generally rises with speed, while induced drag is associated with producing lift and is more significant at higher lift demand."],
- [/stall|angle of attack|aoa/,"An aerodynamic stall occurs when a wing exceeds its critical angle of attack and lift behaviour deteriorates. It is not simply engine failure or a single low airspeed."],
- [/mach|shock|compress/,"Mach number is true airspeed divided by the local speed of sound. The local speed of sound varies with atmospheric temperature."],
- [/reynolds/,"Reynolds number compares inertial and viscous effects in a flow: Re = ρVL/μ. It helps characterise boundary-layer behaviour and aerodynamic similarity."],
- [/newton|momentum/,"Newton's second law relates net force to rate of change of momentum; for constant mass, F = ma. Wings also change airflow momentum."],
- [/weather|wind|density altitude/,"Atmospheric density, wind, temperature and pressure affect performance. High density altitude generally reduces aircraft performance. Real decisions require approved aircraft data and instruction."],
- [/instrument|altimeter|heading|airspeed/,"Airspeed is measured relative to the air mass; groundspeed is relative to the ground. An altimeter uses pressure, a heading indicator shows direction, and a vertical-speed indicator shows climb or descent rate."],
- [/g-force|load factor|turn/,"Load factor is lift divided by weight. In an ideal coordinated level turn, load factor rises as bank angle increases. The game's G indication is only an approximation."]
-];
-function instructor(){
- let chat=[];
- openScreen("AI AVIATION INSTRUCTOR","LIVE CONVERSATIONAL TUTOR / POWERED BY SKYFORGE CLOUD",'<section class="sf-panel"><p>Ask follow-up questions about aerodynamics, flight science, aircraft instruments and the physics behind SKYFORGE. Connect as a guest pilot in Global Squadron to use the live AI tutor.</p><div id="sfTutorChat" class="sf-tutor-chat"><div class="sf-chat-line assistant"><b>SKYFORGE AI INSTRUCTOR</b><p>Welcome, '+esc(profile.name||"Pilot")+'. What aviation science topic would you like to explore?</p></div></div><div class="sf-ask"><input id="sfQuestion" maxlength="1000" placeholder="Ask a question or a follow-up…"><button class="sf-primary" id="sfAsk">SEND</button></div><div id="sfTutorStatus" class="sf-kicker">LIVE AI CONNECTION REQUIRES GOOGLE SIGN-IN AND SERVER CONFIGURATION.</div><div class="sf-topic-row">'+["Explain lift in simple terms","How does angle of attack work?","What is Mach number?","Why does a wing stall?"].map(x=>'<button class="sf-chip" data-question="'+x+'">'+x+'</button>').join("")+'</div></section><p class="sf-disclaimer">Educational support only. SKYFORGE is not certified flight training.</p>');
- const chatBox=$("#sfTutorChat"),status=$("#sfTutorStatus"),input=$("#sfQuestion"),send=$("#sfAsk");
- const render=()=>{chatBox.innerHTML=chat.map(m=>'<div class="sf-chat-line '+(m.role==="assistant"?"assistant":"user")+'"><b>'+(m.role==="assistant"?"SKYFORGE AI INSTRUCTOR":"YOU")+'</b><p>'+esc(m.content).replaceAll("\n","<br>")+'</p></div>').join("");chatBox.scrollTop=chatBox.scrollHeight};
- const ask=async(qOverride)=>{const q=String(qOverride??input.value).trim();if(!q||send.disabled)return;chat.push({role:"user",content:q});chat=chat.slice(-10);input.value="";render();send.disabled=true;status.textContent="AI INSTRUCTOR IS THINKING…";try{const answer=await askSkyforgeTutor(chat);chat.push({role:"assistant",content:answer});status.textContent="LIVE AI CONNECTED · CONVERSATION READY"}catch(e){const found=knowledge.find(k=>k[0].test(q));const offline=found?"Offline study note: "+found[1]:"The live AI instructor is not connected yet. Sign in with Google and configure the server-side AI key to enable conversational answers.";chat.push({role:"assistant",content:"AI connection unavailable: "+e.message+"\n\n"+offline});status.textContent="OFFLINE / CONFIGURATION REQUIRED"}finally{chat=chat.slice(-10);render();send.disabled=false}};
- send.onclick=()=>ask();input.addEventListener("keydown",e=>{if(e.key==="Enter")ask()});$$("[data-question]").forEach(b=>b.onclick=()=>ask(b.dataset.question));
-}
-
 function career(){
  const s=base(),r=rankNow(),next=ranks.find(x=>x[1]>s.xp);
  const earned=[["FIRST LESSON",s.completedLessons?.length>=1],["ACADEMY GRADUATE",!!s.qualified],["FIRST SORTIE",(s.completedFlights||0)>=1],["TEN SORTIES",(s.completedFlights||0)>=10],["FLEET COLLECTOR",(s.owned||[]).length>=4],["HIGH SCORER",(s.bestScore||0)>=1800],["FIVE MODULES",s.completedLessons?.length>=5],["MASTER STUDENT",s.xp>=3000]];
