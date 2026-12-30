@@ -5,7 +5,7 @@ SKYFORGE is a mobile-first educational aviation academy and fictional 3D flight-
 ## Implemented in this branch
 
 - Grand landing screen and interactive 3D aircraft preview.
-- Six aviation-science learning modules with knowledge checks and a qualification screen.
+- Thirteen aviation-science learning modules with knowledge checks and a qualification screen.
 - Pilot profile, XP, ranks, flight records and credits.
 - Eight fictional aircraft in an unlockable hangar shop.
 - Daily reward claim with a one-per-local-calendar-day check in browser storage.
@@ -51,3 +51,16 @@ The on-screen 20-control panel also includes airbrake, gear, flaps, brakes, engi
 ## Safety
 
 SKYFORGE is an educational fictional game, not real-world pilot training. It must not be used for aircraft operation, navigation, weapons training or aviation decisions. All aircraft names and performance are fictional.
+
+
+## Expanded compulsory flight-science academy
+
+The academy now contains 13 sequential modules with knowledge checks: atmosphere and four forces; Newton's laws and momentum; Bernoulli and continuity; aerofoils and lift; boundary layers and stalls; drag and propulsion; compressibility and Mach; stability and controls; turns and load factor; weather and performance; take-off; landing and ground effect; and instruments/equation integration.
+
+All modules must be completed before the qualification screen unlocks the hangar. This is an educational overview, not a complete professional ground-school syllabus or approved flight instruction.
+
+## Simulation limitations
+
+The current flight model is a simplified arcade-style prototype. Its displayed angle of attack, G-load, Mach, vertical speed and other telemetry are estimates derived from simplified game variables, not validated aerodynamic calculations or certified instrument models. The simulator does not yet implement a validated six-degree-of-freedom flight-dynamics model, aircraft-specific performance tables, realistic atmosphere/wind modelling, or professional cockpit systems. Do not use it for real flight training or aircraft decisions.
+
+The 20 named control actions are represented in the flight UI (six primary directional inputs and fourteen system actions). Actual behaviour and usability still require device/browser testing before calling the game release-ready.
