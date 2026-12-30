@@ -16,4 +16,5 @@ function applyDeviceMode(){document.body.classList.toggle("sf-keyboard-mode",dev
 function shortcuts(e){if(!$("#sim3d"))return;if(e.target&&/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;const k=e.key.toLowerCase(),map={g:"gear",f:"flaps",b:"airbrake",x:"brakes",i:"engine",c:"camera",p:"autopilot"};if(map[k]){e.preventDefault();const b=$("[data-system=\""+map[k]+"\"]");if(b){b.click();if(k==="g")gearAnimation()}}}
 function observe(){const root=$("#screenRoot");if(!root)return;const ob=new MutationObserver(()=>{installQuickActions();if($("#sim3d"))addFlightControls();else{const p=$("#sfKeyPanel"),b=$("#sfControlToggle");if(p)p.hidden=true;if(b)b.hidden=true}});ob.observe(root,{childList:true,subtree:true});installQuickActions();document.addEventListener("keydown",shortcuts,true);document.addEventListener("click",e=>{if(e.target.closest("[data-system=\"gear\"]"))gearAnimation()},true)}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",observe);else observe();
+setInterval(()=>{const x=$("#sfGlobalOnline");if(x)x.textContent="GLOBAL LOBBY · "+(window.__skyforgeGlobalOnlineCount??0)+" ONLINE"},2500);
 })();
