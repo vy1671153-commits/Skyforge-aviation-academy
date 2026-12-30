@@ -1,6 +1,6 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";
-import { stepAdvancedFlight, atmosphere } from "./advanced-flight.js";
+import { stepAdvancedFlight } from "./advanced-flight.js";
 
 const $ = (s, root=document) => root.querySelector(s);
 const $$ = (s, root=document) => [...root.querySelectorAll(s)];
@@ -138,7 +138,7 @@ function stepFlight(dt){
  const yawInput=(k.yawRight||key("e")?1:0)-(k.yawLeft||key("q")?1:0);
  if(!f.autopilot){if(f.physicsMode!=="advanced"){f.pitch=THREE.MathUtils.clamp(f.pitch+pitchInput*dt*32,-35,35);f.roll=THREE.MathUtils.clamp(f.roll+rollInput*dt*55,-65,65)}f.yaw+=yawInput*dt*25}
  else{f.pitch*=.97;f.roll*=.97}
- if(f.physicsMode==="advanced"){const landed=stepAdvancedFlight(f,dt,{pitchInput,rollInput,yawInput,sim});if(f.mode==="airstrike"&&sim?.targets){sim.targets.forEach((t,i)=>{if(!t.userData.hit&&f.time>7+i*8&&Math.abs(f.heading-(70+i*8))<25&&f.alt>150){t.userData.hit=true;t.material.color.set(0x64df9a);f.targets++;f.score+=250;toast("Training drone tagged · +250 score")}})}if(landed)finishFlight();return}
+ if(f.physicsMode==="advanced"){if(key("shift"))f.throttle=Math.min(1,f.throttle+dt*.3);if(key("control"))f.throttle=Math.max(0,f.throttle-dt*.3);const landed=stepAdvancedFlight(f,dt,{pitchInput:f.autopilot?0:pitchInput,rollInput:f.autopilot?0:rollInput,yawInput:f.autopilot?0:yawInput,sim});if(f.mode==="airstrike"&&sim?.targets){sim.targets.forEach((t,i)=>{if(!t.userData.hit&&f.time>7+i*8&&Math.abs(f.heading-(70+i*8))<25&&f.alt>150){t.userData.hit=true;t.material.color.set(0x64df9a);f.targets++;f.score+=250;toast("Training drone tagged · +250 score")}})}if(landed)finishFlight();return}
  if(key("shift"))f.throttle=Math.min(1,f.throttle+dt*.3);if(key("control"))f.throttle=Math.max(0,f.throttle-dt*.3);
  const speedTarget=f.engine?f.throttle*760:0;const drag=f.airbrake?.8:1;f.speed+=(speedTarget*drag-f.speed)*dt*.22;if(f.brake&&f.alt<3)f.speed=Math.max(0,f.speed-dt*95);
  const lift=Math.max(0,(f.speed-110)/300)*Math.max(.15,Math.cos(f.pitch*Math.PI/180));
