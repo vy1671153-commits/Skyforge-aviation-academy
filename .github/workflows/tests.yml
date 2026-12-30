@@ -12,4 +12,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: node --check game.js
+      - run: node --check advanced-flight.js
+      - run: node --check expansion.js
+      - run: node --check cloud-multiplayer.js
+      - run: node --check functions/index.js
       - run: npm test
