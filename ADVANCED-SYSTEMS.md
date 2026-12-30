@@ -46,7 +46,7 @@ Paint finishes: original, arctic white, midnight blue, crimson and emerald.
 Wing markings: none, cyan, orange and white.
 The selected appearance is stored separately from the original game progress and appears in the hangar and simulator.
 
-## Google account, squadron rooms and leaderboard
+## Guest multiplayer lobby and leaderboard
 
 The optional Firebase layer includes:
 - Firebase Anonymous Authentication for guest access (no Google account required).
@@ -56,7 +56,7 @@ The optional Firebase layer includes:
 - Firestore security rules that prevent client writes to leaderboard entries.
 - A Cloud Function that checks basic telemetry ranges and derives leaderboard XP.
 
-This is a first multiplayer milestone: members share a room and telemetry, but aircraft are not yet rendered as synchronised remote aircraft in one shared 3D world. Server-authoritative flight simulation, stronger anti-cheat, voice chat and persistent squadron management remain future work.
+This is a first multiplayer milestone: guests share lobby presence and telemetry, but aircraft are not yet rendered as synchronised remote aircraft in one shared 3D world. Server-authoritative flight simulation, stronger anti-cheat, voice chat and persistent squadron management remain future work.
 
 ## Setup required
 
@@ -67,7 +67,7 @@ See `CLOUD-SETUP.md`. No service-account key belongs in the static website.
 
 ## Automated tests
 
-`npm test` tests atmosphere trends, lift/drag coefficient behaviour, stall penalty, weather presets, crosswind drift, rain drag and finite integration telemetry. Eight tests currently pass in the local Node run. GitHub Actions also syntax-checks the JavaScript modules. Passing unit tests does not replace browser/device, mobile performance, Google OAuth or multiplayer integration testing.
+`npm test` tests atmosphere trends, lift/drag coefficient behaviour, stall penalty, weather presets, crosswind drift, rain drag and finite integration telemetry. Eight tests currently pass in the local Node run. GitHub Actions also syntax-checks the JavaScript modules. Passing unit tests does not replace browser/device, mobile performance or multiplayer integration testing.
 
 
 ## Hosting and AI scope
