@@ -32,8 +32,6 @@ export async function showCloudHub(openScreen,toast,profile,rank){
  $("#sfCreateRoom")?.addEventListener("click",async()=>{try{init();if(!user)throw new Error("Sign in with Google first.");const code=Math.random().toString(36).slice(2,8).toUpperCase();await setDoc(doc(db,"rooms",code),{createdBy:user.uid,createdAt:serverTimestamp(),status:"open"});await setDoc(playerRef(code),{displayName:cloudProfile.name,rank:cloudProfile.rank,online:true,updatedAt:serverTimestamp()});watchRoom(code);$("#sfCurrentRoom").textContent=code;setStatus("Room created. Share this code with your squadron.")}catch(e){setStatus(e.message)}});
  $("#sfJoinRoom")?.addEventListener("click",async()=>{try{init();if(!user)throw new Error("Sign in with Google first.");const code=$("#sfRoomCode").value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(code))throw new Error("Enter a six-character room code.");const snap=await getDoc(doc(db,"rooms",code));if(!snap.exists())throw new Error("Room not found.");await setDoc(playerRef(code),{displayName:cloudProfile.name,rank:cloudProfile.rank,online:true,updatedAt:serverTimestamp()});watchRoom(code);$("#sfCurrentRoom").textContent=code;setStatus("Joined squadron room "+code)}catch(e){setStatus(e.message)}});
  try{init()}catch(e){const el=$("#sfCloudBoard");if(el)el.textContent="Leaderboard setup pending: "+e.message}
- window.__skyforgeCloudProfile=async p=>{cloudProfile={...cloudProfile,...p}};
- window.__skyforgeCloudSubmitFlight=async payload=>{if(!user||!db)return;const id=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);await setDoc(doc(db,"flightSubmissions",user.uid,"records",id),{...payload,submittedAt:serverTimestamp()})};
 }
 
 window.__skyforgeCloudProfile=async p=>{cloudProfile={...cloudProfile,...p}};
