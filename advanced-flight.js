@@ -54,9 +54,14 @@ export function stepAdvancedFlight(f,dt,{pitchInput=0,rollInput=0,yawInput=0,sim
   const turnRate=airSpeed>8?gravity*Math.tan(bank)/airSpeed:0;
   const rudderRate=(yawInput||0)*.18;
   f.heading=((f.heading||90)+(turnRate*180/Math.PI+rudderRate*180/Math.PI)*dt+360)%360;
+  f.groundTrack=(f.heading+Math.atan2(crossWind,Math.max(5,airSpeed))*180/Math.PI+360)%360;
+  f.groundSpeed=Math.hypot(Math.max(0,airSpeed-headWind),crossWind)*3.6;
   const gust=(w.gust||0)*Math.sin((f.time||0)*2.7)*.035;
-  f.roll=clamp((f.roll||0)+rollInput*dt*42+gust,-65,65);
-  f.pitch=clamp((f.pitch||0)+pitchInput*dt*24,-30,30);
+  f.rollRate=(f.rollRate||0)+(rollInput*26-(f.rollRate||0)*2.1)*dt;
+  f.pitchRate=(f.pitchRate||0)+(pitchInput*18-(f.pitchRate||0)*2.3)*dt;
+  f.yawRate=(f.yawRate||0)+(yawInput*8-(f.yawRate||0)*2.5)*dt;
+  f.roll=clamp((f.roll||0)+f.rollRate*dt+gust,-65,65);
+  f.pitch=clamp((f.pitch||0)+f.pitchRate*dt,-30,30);
   f.aoa=aoa;f.dynamicPressure=q;f.liftN=lift;f.dragN=drag;f.thrustN=thrust;
   f.gForce=Math.max(0,Math.sqrt(lift*lift+drag*drag)/(mass*gravity));
   f.mach=airSpeed/atm.speedOfSoundMS;f.airDensity=atm.densityKgM3;
