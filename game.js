@@ -31,6 +31,19 @@ function makeJet(color=0x9eafbd){
  add(new THREE.BoxGeometry(.12,.9,1),mat,[0,.45,2.1],[.15,0,0]);
  const canopy=add(new THREE.SphereGeometry(.47,16,10),glass,[0,.34,-.65]);canopy.scale.set(.8,.62,1.7);
  add(new THREE.CylinderGeometry(.18,.18,.13,12),dark,[0,0,3.65],[Math.PI/2,0,0]);
+ // Retractable landing gear: three simple 3D strut-and-wheel assemblies.
+ const gearParts=[];
+ for(const side of [-1,1]){
+  const gear=new THREE.Group();gear.name="sfMainGear"+side;
+  const strut=new THREE.Mesh(new THREE.CylinderGeometry(.045,.06,.62,8),dark);strut.position.set(0,-.28,0);gear.add(strut);
+  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.12,14),dark);wheel.rotation.z=Math.PI/2;wheel.position.set(0,-.58,.05);gear.add(wheel);
+  gear.position.set(side*.9,-.08,1.05);g.add(gear);gearParts.push(gear);
+ }
+ const noseGear=new THREE.Group();noseGear.name="sfNoseGear";
+ const noseStrut=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,.48,8),dark);noseStrut.position.set(0,-.22,0);noseGear.add(noseStrut);
+ const noseWheel=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.1,12),dark);noseWheel.rotation.z=Math.PI/2;noseWheel.position.set(0,-.47,0);noseGear.add(noseWheel);
+ noseGear.position.set(0,-.08,-1.85);g.add(noseGear);gearParts.push(noseGear);
+ g.userData.gearParts=gearParts;
  return g;
 }
 function applyLivery(jet,livery={},baseColor=0x9eafbd){
@@ -121,7 +134,7 @@ function renderFlight(){const mode=flight.mode;const label={routine:"ROUTINE FLI
 function bindHold(){ $$("[data-hold]").forEach(b=>{const k=b.dataset.hold;const on=e=>{e.preventDefault();held[k]=true;b.classList.add("held")};const off=e=>{e.preventDefault();held[k]=false;b.classList.remove("held")};b.addEventListener("pointerdown",on);["pointerup","pointercancel","pointerleave"].forEach(ev=>b.addEventListener(ev,off))})}
 function bindFlightControls(){
  bindHold();$("#throttle").oninput=e=>{flight.throttle=Number(e.target.value)/100};
- const map={airbrake:()=>flight.airbrake=!flight.airbrake,gear:()=>flight.gear=!flight.gear,flaps:()=>flight.flaps=(flight.flaps+1)%4,brakes:()=>flight.brake=!flight.brake,engine:()=>flight.engine=!flight.engine,camera:()=>{flight.external=!flight.external;toast(flight.external?"External camera":"Cockpit chase view")},instruments:()=>{$$(".hud").forEach(x=>x.classList.toggle("hidden"))},autopilot:()=>flight.autopilot=!flight.autopilot,trimUp:()=>flight.trim=Math.min(10,flight.trim+1),trimDown:()=>flight.trim=Math.max(-10,flight.trim-1),throttleUp:()=>flight.throttle=Math.min(1,flight.throttle+.1),throttleDown:()=>flight.throttle=Math.max(0,flight.throttle-.1),pause:()=>pauseFlight(),mission:()=>toast("Mission: "+flight.mode+" · Complete the flight and land safely.")};
+ const map={airbrake:()=>flight.airbrake=!flight.airbrake,gear:()=>{const previous=flight.gear;flight.gear=!flight.gear;flight.gearTransition={from:previous,to:flight.gear,start:performance.now()};},flaps:()=>flight.flaps=(flight.flaps+1)%4,brakes:()=>flight.brake=!flight.brake,engine:()=>flight.engine=!flight.engine,camera:()=>{flight.external=!flight.external;toast(flight.external?"External camera":"Cockpit chase view")},instruments:()=>{$$(".hud").forEach(x=>x.classList.toggle("hidden"))},autopilot:()=>flight.autopilot=!flight.autopilot,trimUp:()=>flight.trim=Math.min(10,flight.trim+1),trimDown:()=>flight.trim=Math.max(-10,flight.trim-1),throttleUp:()=>flight.throttle=Math.min(1,flight.throttle+.1),throttleDown:()=>flight.throttle=Math.max(0,flight.throttle-.1),pause:()=>pauseFlight(),mission:()=>toast("Mission: "+flight.mode+" · Complete the flight and land safely.")};
  $$("[data-system]").forEach(b=>b.onclick=()=>{const f=map[b.dataset.system];if(f)f();if(b.dataset.system==="gear"||b.dataset.system==="flaps"||b.dataset.system==="engine"||b.dataset.system==="brakes")toast(b.dataset.system.toUpperCase()+" UPDATED")});
  const joy=$("#joystick"),stick=$("#stick");let active=false;
  const move=e=>{if(!active)return;const r=joy.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),lim=38;joystick.x=Math.max(-1,Math.min(1,dx/lim));joystick.y=Math.max(-1,Math.min(1,dy/lim));stick.style.left=(50+joystick.x*35)+"%";stick.style.top=(50+joystick.y*35)+"%"};
@@ -149,7 +162,7 @@ function stepFlight(dt){
  f.fuel=Math.max(0,f.fuel-dt*(.012+f.throttle*.045));
  f.time+=dt;f.score+=dt*(f.speed>170?1:0);
  if(f.mode==="airstrike"&&sim?.targets){sim.targets.forEach((t,i)=>{if(!t.userData.hit&&f.time>7+i*8&&Math.abs(f.heading-(70+i*8))<25&&f.alt>150){t.userData.hit=true;t.material.color.set(0x64df9a);f.targets++;f.score+=250;toast("Training drone tagged · +250 score")}})}
- if(sim){const j=sim.jet;j.position.y=2+f.alt*.003;j.rotation.z=-f.roll*Math.PI/180*.45;j.rotation.x=f.pitch*Math.PI/180*.35;j.rotation.y=Math.PI+f.heading*Math.PI/180*.1;if(sim.camera){sim.camera.position.x=THREE.MathUtils.lerp(sim.camera.position.x,Math.sin(f.heading*Math.PI/180)*7,.03);sim.camera.position.y=THREE.MathUtils.lerp(sim.camera.position.y,4+f.pitch*.04,.03);sim.camera.lookAt(j.position)}}
+ if(sim){const j=sim.jet;if(j.userData.gearParts){const tr=f.gearTransition;let down=f.gear?1:0;if(tr){const t=THREE.MathUtils.clamp((performance.now()-tr.start)/2000,0,1),ease=t*t*(3-2*t);down=(tr.from?1:0)+((tr.to?1:0)-(tr.from?1:0))*ease;if(t>=1)f.gearTransition=null}for(const part of j.userData.gearParts){part.position.y=-.08-.55*down;part.scale.setScalar(.72+.28*down)}}j.position.y=2+f.alt*.003;j.rotation.z=-f.roll*Math.PI/180*.45;j.rotation.x=f.pitch*Math.PI/180*.35;j.rotation.y=Math.PI+f.heading*Math.PI/180*.1;if(sim.camera){sim.camera.position.x=THREE.MathUtils.lerp(sim.camera.position.x,Math.sin(f.heading*Math.PI/180)*7,.03);sim.camera.position.y=THREE.MathUtils.lerp(sim.camera.position.y,4+f.pitch*.04,.03);sim.camera.lookAt(j.position)}}
  const onGround=f.alt<=0.5;
  if(f.hasTakenOff&&onGround&&f.speed<85&&f.time>12&&!f.landed){finishFlight()}
 }
