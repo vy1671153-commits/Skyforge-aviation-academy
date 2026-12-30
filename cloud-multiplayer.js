@@ -1,6 +1,6 @@
 import { firebaseConfig } from "./firebase-config.js";
 const $=s=>document.querySelector(s);
-let sdk={},functionsSdk=null,app,auth,db,user=null,globalUnsub=null,boardUnsub=null,authReady=Promise.resolve(null),heartbeat=null,joined=false;
+let sdk={},app,auth,db,user=null,globalUnsub=null,boardUnsub=null,authReady=Promise.resolve(null),heartbeat=null,joined=false;
 let cloudProfile={name:"Pilot",rank:"CADET PILOT"};
 const esc=s=>String(s??"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const ready=()=>firebaseConfig.apiKey&&!firebaseConfig.apiKey.startsWith("PASTE_")&&firebaseConfig.projectId!=="YOUR_PROJECT_ID"&&firebaseConfig.appId!=="YOUR_FIREBASE_WEB_APP_ID";
@@ -45,10 +45,3 @@ window.__skyforgeCloudProfile=async p=>{cloudProfile={...cloudProfile,...p}};
 window.__skyforgeCloudPublishTelemetry=async telemetry=>{if(!ready()||!joined)return;try{await ensureGuest();await publishPresence({telemetry})}catch(e){setStatus("Telemetry sync error: "+e.message)}};
 window.__skyforgeCloudSubmitFlight=async payload=>{if(!ready())return;try{await ensureGuest();const id=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);await sdk.setDoc(sdk.doc(db,"flightSubmissions",user.uid,"records",id),{...payload,submittedAt:sdk.serverTimestamp()})}catch(e){setStatus("Cloud score upload failed: "+e.message)}};
 window.addEventListener("beforeunload",()=>{if(user&&joined&&db)sdk.deleteDoc(sdk.doc(db,"globalPilots",user.uid)).catch(()=>{})});
-export async function askSkyforgeTutor(messages){
- await ensureGuest();
- if(!functionsSdk)functionsSdk=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js");
- const call=functionsSdk.httpsCallable(functionsSdk.getFunctions(app),"skyforgeTutor");
- const result=await call({messages});
- return String(result.data?.answer||"The AI instructor returned no answer.");
-}
