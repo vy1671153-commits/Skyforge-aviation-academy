@@ -21,6 +21,6 @@ export const verifyFlightAndUpdateLeaderboard=onDocumentCreated("flightSubmissio
  const userRef=db.collection("leaderboard").doc(uid);
  await db.runTransaction(async tx=>{
   const old=await tx.get(userRef),v=old.data()||{};
-  tx.set(userRef,{displayName:String(data.displayName||"Pilot").slice(0,24),rank:String(data.rank||"CADET PILOT").slice(0,32),totalXp:(v.totalXp||0)+xp,flights:(v.flights||0)+1,bestScore:Math.max(v.bestScore||0,score),updatedAt:FieldValue.serverTimestamp()},{merge:true});
+  const totalXp=(v.totalXp||0)+xp;const ranks=[["CADET PILOT",0],["AVIATION STUDENT",100],["FLIGHT TRAINEE",350],["JUNIOR PILOT",800],["SENIOR PILOT",1600],["FLIGHT LEADER",3000],["SQUADRON ACE",5000],["MASTER AVIATOR",8000],["FLIGHT INSTRUCTOR",12000]];const rank=ranks.filter(r=>totalXp>=r[1]).at(-1)[0];tx.set(userRef,{displayName:String(data.displayName||"Pilot").slice(0,24),rank,totalXp,flights:(v.flights||0)+1,bestScore:Math.max(v.bestScore||0,score),updatedAt:FieldValue.serverTimestamp()},{merge:true});
  });
 });
