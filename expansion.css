@@ -1,0 +1,43 @@
+/* Additive SKYFORGE expansion styles */
+.pilot-name{color:#eaf3fb;font-size:9px;letter-spacing:1.1px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sf-modal{position:fixed;inset:0;z-index:120;background:rgba(1,7,13,.92);display:grid;place-items:center;padding:18px;backdrop-filter:blur(10px)}
+.sf-dialog{width:min(510px,100%);background:linear-gradient(145deg,#132b43,#091725);border:1px solid #47718a;padding:clamp(22px,5vw,38px);box-shadow:0 25px 90px #000}
+.sf-dialog h2,.sf-head h2{font:700 clamp(35px,6vw,56px) "Barlow Condensed",sans-serif;letter-spacing:1px;margin:10px 0;color:#eaf3fb}
+.sf-dialog h2 em,.sf-head h2 em{color:#5bdeeb;font-style:normal}
+.sf-dialog p,.sf-panel p{color:#a9bdce;font-size:12px;line-height:1.8}
+.sf-dialog label,.sf-panel label{display:block;color:#5bdeeb;font-size:9px;letter-spacing:1.5px;margin:18px 0 7px}
+.sf-dialog input,.sf-panel input:not([type=range]){width:100%;padding:13px;background:#071522;color:#f2f8fc;border:1px solid #34536b;outline:none}
+.sf-dialog input:focus,.sf-panel input:focus{border-color:#5bdeeb}
+.sf-preview{margin:17px 0;padding:13px;background:#071522;border:1px solid #34536b;color:#ffc16e;font:700 17px "Barlow Condensed",sans-serif;letter-spacing:1px}
+.sf-preview span{color:#eaf3fb;margin-left:7px}
+.sf-primary,.sf-secondary{border:1px solid #5bdeeb;background:#5bdeeb;color:#061522;padding:12px 16px;font-size:9px;font-weight:800;letter-spacing:1.2px;cursor:pointer}
+.sf-secondary{background:transparent;color:#c9d9e6;border-color:#34536b}
+.sf-dialog small{display:block;color:#8299ad;font-size:9px;line-height:1.6;margin-top:15px}
+.sf-screen{max-width:1420px}
+.sf-head{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:22px}
+.sf-kicker{color:#5bdeeb;font-size:9px;font-weight:700;letter-spacing:1.8px}
+.sf-rankplate{border:1px solid #34536b;background:#0d1b2b;padding:12px 16px;min-width:150px}
+.sf-rankplate b,.sf-rankplate span{display:block}.sf-rankplate b{font-size:10px;color:#ffc16e;letter-spacing:1px}.sf-rankplate span{font-size:12px;color:#eaf3fb;margin-top:5px}
+.sf-actions{margin-top:22px}
+.sf-card-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+.sf-card{background:linear-gradient(145deg,#10243a,#0a1726);border:1px solid rgba(148,183,213,.2);color:#eaf3fb;text-align:left;padding:18px;min-height:130px;cursor:pointer;transition:.2s}
+.sf-card:hover{border-color:#5bdeeb;transform:translateY(-2px)}
+.sf-card span{display:block;color:#5bdeeb;font-size:23px;margin-bottom:12px}
+.sf-card b,.sf-card small{display:block}.sf-card b{font:700 21px "Barlow Condensed",sans-serif;letter-spacing:1px}.sf-card small{font-size:9px;color:#91a5b9;line-height:1.6;margin-top:7px}
+.sf-panel{background:linear-gradient(145deg,rgba(18,36,58,.95),rgba(10,22,36,.96));border:1px solid rgba(148,183,213,.18);padding:20px;margin-bottom:13px}
+.sf-panel h3{font:700 25px "Barlow Condensed",sans-serif;color:#eaf3fb;letter-spacing:1px;margin:0 0 10px}
+.sf-lab-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:13px}
+.sf-range{margin:18px 0}.sf-range label{display:flex;justify-content:space-between;gap:12px;margin:0 0 8px}.sf-range label b{color:#eaf3fb}.sf-range input{width:100%;accent-color:#5bdeeb}
+.sf-wing-wrap{margin-top:20px;background:#071522;border:1px solid #29445d;padding:12px}.sf-wing-wrap svg{width:100%;height:auto;display:block}.sf-caption{color:#7f97ad;font-size:8px;letter-spacing:1px;margin-top:9px;line-height:1.6}
+.sf-metrics{display:grid;grid-template-columns:1fr 1fr;gap:9px}.sf-metrics div,.sf-statbox{background:#081725;border:1px solid #29445d;padding:14px}.sf-metrics small,.sf-statbox small,.sf-rec-summary small{display:block;color:#8198ad;font-size:8px;letter-spacing:1px}.sf-metrics b{display:block;font:700 24px "Barlow Condensed",sans-serif;color:#5bdeeb;margin-top:6px}
+.sf-note,.sf-answer{margin-top:14px;padding:15px;border-left:3px solid #5bdeeb;background:#0a1b2b;color:#c3d4e2;font-size:11px;line-height:1.8}
+.sf-mission-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.sf-mission-grid .sf-panel{margin:0}.sf-mission-grid .sf-panel h3{font-size:22px}.sf-disclaimer{font-size:9px;color:#8299ad;line-height:1.7;margin-top:15px}
+.sf-ask{display:flex;gap:8px}.sf-ask input{flex:1;min-width:0}.sf-answer p{font-size:12px;line-height:1.8;color:#d7e5ef}.sf-answer small{color:#8198ad}
+.sf-topic-row{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.sf-chip{border:1px solid #34536b;background:#0b1b2b;color:#b8cbd9;padding:8px 10px;font-size:9px;cursor:pointer}
+.sf-career{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:18px}.sf-career h3{color:#ffc16e}.sf-progress{height:6px;background:#20364c;margin:12px 0}.sf-progress i{display:block;height:100%;background:#5bdeeb}.sf-career small{color:#8299ad;font-size:9px}.sf-statbox{text-align:center;min-width:90px}.sf-statbox b{display:block;color:#5bdeeb;font:700 27px "Barlow Condensed",sans-serif}
+.sf-rank-list{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.sf-rank-row{display:flex;justify-content:space-between;gap:6px;padding:11px;background:#081725;border:1px solid #253f56;color:#6e8498;font-size:8px}.sf-rank-row.earned{color:#dff7ee;border-color:#39745f}.sf-rank-row span{white-space:nowrap;color:#91a5b9}
+.sf-achievements{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.sf-achievement{background:#081725;border:1px solid #29445d;padding:12px;color:#71879a}.sf-achievement b,.sf-achievement small{display:block}.sf-achievement b{font-size:9px}.sf-achievement small{font-size:7px;margin-top:8px}.sf-achievement.earned{border-color:#4c9878;color:#bdf0d7}
+.sf-rec-summary{display:flex;gap:35px}.sf-rec-summary b{display:block;font:700 28px "Barlow Condensed",sans-serif;color:#5bdeeb;margin-top:5px}
+.sf-record{width:100%;display:flex;justify-content:space-between;gap:12px;text-align:left;padding:13px;background:#081725;border:1px solid #29445d;color:#eaf3fb;margin:6px 0;cursor:pointer}.sf-record span{font-size:9px;color:#91a5b9}#sfChart{width:100%;height:auto;background:#071522;border:1px solid #29445d;margin-top:12px}
+@media(max-width:850px){.sf-card-grid,.sf-mission-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sf-lab-grid{grid-template-columns:1fr}.sf-rank-list{grid-template-columns:repeat(2,1fr)}.sf-achievements{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.pilot-name{max-width:95px;font-size:7px}.sf-head{align-items:start;flex-direction:column}.sf-rankplate{width:100%}.sf-card-grid,.sf-mission-grid{grid-template-columns:1fr 1fr;gap:7px}.sf-card{padding:12px;min-height:120px}.sf-card b{font-size:17px}.sf-card small{font-size:8px}.sf-panel{padding:14px}.sf-career{grid-template-columns:1fr 1fr}.sf-career>div:first-child{grid-column:span 2}.sf-statbox{min-width:0}.sf-rank-list{grid-template-columns:1fr}.sf-record{flex-direction:column}.sf-ask{flex-direction:column}.sf-dialog{padding:22px}.sf-metrics{gap:6px}.sf-metrics div{padding:10px}}
