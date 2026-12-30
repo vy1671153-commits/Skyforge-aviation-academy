@@ -29,7 +29,7 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
 const openAiApiKey=defineSecret("OPENAI_API_KEY");
 export const skyforgeTutor=onCall({secrets:[openAiApiKey],maxInstances:3},async request=>{
- if(!request.auth)throw new HttpsError("unauthenticated","Sign in with Google to use the SKYFORGE AI instructor.");
+ if(!request.auth)throw new HttpsError("unauthenticated","Connect as a guest pilot to use the SKYFORGE AI instructor.");
  const messages=Array.isArray(request.data?.messages)?request.data.messages:[];
  if(messages.length<1||messages.length>10)throw new HttpsError("invalid-argument","Send between 1 and 10 recent chat messages.");
  const safe=messages.map(m=>({role:m?.role==="assistant"?"assistant":"user",content:String(m?.content||"").slice(0,1600)})).filter(m=>m.content.trim());
