@@ -25,31 +25,3 @@ export const verifyFlightAndUpdateLeaderboard=onDocumentCreated("flightSubmissio
  });
 });
 
-import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { defineSecret } from "firebase-functions/params";
-const openAiApiKey=defineSecret("OPENAI_API_KEY");
-export const skyforgeTutor=onCall({secrets:[openAiApiKey],maxInstances:3},async request=>{
- if(!request.auth)throw new HttpsError("unauthenticated","Connect as a guest pilot to use the SKYFORGE AI instructor.");
- const messages=Array.isArray(request.data?.messages)?request.data.messages:[];
- if(messages.length<1||messages.length>10)throw new HttpsError("invalid-argument","Send between 1 and 10 recent chat messages.");
- const safe=messages.map(m=>({role:m?.role==="assistant"?"assistant":"user",content:String(m?.content||"").slice(0,1600)})).filter(m=>m.content.trim());
- if(!safe.length)throw new HttpsError("invalid-argument","Your message is empty.");
- const usageRef=db.collection("aiUsage").doc(request.auth.uid);
- const now=Date.now();
- await db.runTransaction(async tx=>{
-  const snap=await tx.get(usageRef),v=snap.data()||{};
-  const start=Number(v.windowStart||0),count=start>now-60000?Number(v.count||0):0;
-  if(count>=12)throw new HttpsError("resource-exhausted","AI tutor limit reached. Please wait a minute and try again.");
-  tx.set(usageRef,{windowStart:start>now-60000?start:now,count:count+1,updatedAt:FieldValue.serverTimestamp()},{merge:true});
- });
- const instructions="You are the SKYFORGE Aviation Science Instructor, a careful and encouraging tutor for a school-age learner. Explain aviation science clearly with correct physics, definitions, equations and simple examples. Ask one short check-for-understanding question when useful. Distinguish simplified simulator behaviour from real aircraft behaviour. Never present SKYFORGE as certified flight training. Do not provide real-world aircraft operating procedures, tactical instructions, weapons guidance or instructions to perform flight operations. If asked about real flying, direct the learner to certified instructors and approved manuals. Do not ask for personal or sensitive information. Keep answers focused and age-appropriate.";
- let response;
- try{
-  response=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+openAiApiKey.value()},body:JSON.stringify({model:"gpt-6.3-astra",instructions,input:safe,store:false,max_output_tokens:650}),signal:AbortSignal.timeout(30000)});
- }catch(e){throw new HttpsError("unavailable","The AI instructor could not reach its language service. Please try again shortly.");}
- if(!response.ok){const detail=await response.text();console.error("SKYFORGE tutor upstream error",response.status,detail.slice(0,500));throw new HttpsError("unavailable","The AI instructor service returned an error. Check the server configuration and try again.");}
- const data=await response.json();
- const answer=data.output_text||((data.output||[]).flatMap(item=>item.content||[]).filter(item=>item.type==="output_text").map(item=>item.text).join("\n"));
- if(!answer)throw new HttpsError("internal","The AI instructor returned an empty answer.");
- return {answer:String(answer).slice(0,6000)};
-});
