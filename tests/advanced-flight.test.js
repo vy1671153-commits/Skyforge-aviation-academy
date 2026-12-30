@@ -32,3 +32,15 @@ test("advanced flight integration produces finite telemetry",()=>{
   assert.ok(f.speed>=0&&f.speed<=900);
   assert.ok(f.fuel<100);
 });
+
+test("crosswind changes ground track independently of heading",()=>{
+ const f={alt:100,speed:360,heading:0,pitch:2,roll:0,throttle:0,engine:false,gear:false,flaps:0,brake:false,fuel:100,time:0,score:0,weather:"crosswind",flightPathAngle:0,trim:0};
+ stepAdvancedFlight(f,.1);
+ assert.ok(Math.abs(f.groundTrack-f.heading)>.1);
+});
+test("rain adds aerodynamic drag compared with calm air",()=>{
+ const make=weather=>({alt:100,speed:360,heading:0,pitch:4,roll:0,throttle:.2,engine:true,gear:false,flaps:0,brake:false,fuel:100,time:0,score:0,weather,flightPathAngle:0,trim:0});
+ const calm=make("calm"),rain=make("rain");
+ stepAdvancedFlight(calm,.01);stepAdvancedFlight(rain,.01);
+ assert.ok(rain.dragN>calm.dragN);
+});
