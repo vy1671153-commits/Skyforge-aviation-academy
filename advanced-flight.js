@@ -26,14 +26,14 @@ export function aeroCoefficients(aoaDeg,flaps=0,gear=false){
   return {cl,cd,stall};
 }
 export function stepAdvancedFlight(f,dt,{pitchInput=0,rollInput=0,yawInput=0,sim=null}={}){
-  const w=WEATHER[f.weather]??WEATHER.calm,atm=atmosphere(f.alt,w===WEATHER.calm?"calm":f.weather);
+  const w=WEATHER[f.weather]??WEATHER.calm,atm=atmosphere(f.alt,f.weather);
   const mass=9000,wingArea=28,gravity=9.80665,thrustMax=76000;
   const oldSpeed=Math.max(0,(Number(f.speed)||0)/3.6);
   const hdg=(Number(f.heading)||0)*Math.PI/180;
   const windDir=(w.direction||0)*Math.PI/180;
   const headWind=w.wind*Math.cos(windDir-hdg);
   const crossWind=w.wind*Math.sin(windDir-hdg);
-  const airSpeed=Math.max(0,oldSpeed-headWind);
+  const airSpeed=Math.max(0,oldSpeed+headWind);
   const q=.5*atm.densityKgM3*airSpeed*airSpeed;
   const gamma=(Number(f.flightPathAngle)||0)*Math.PI/180;
   const aoa=clamp((f.pitch||0)-(gamma*180/Math.PI),-30,30)+(f.trim||0);
@@ -52,7 +52,7 @@ export function stepAdvancedFlight(f,dt,{pitchInput=0,rollInput=0,yawInput=0,sim
   f.alt=Math.max(0,(f.alt||0)+f.vertical*dt);
   const bank=(f.roll||0)*Math.PI/180;
   const turnRate=airSpeed>8?gravity*Math.tan(bank)/airSpeed:0;
-  const rudderRate=(yawInput||0)*.18;
+  const rudderRate=(f.yawRate||0)*Math.PI/180;
   f.heading=((f.heading||90)+(turnRate*180/Math.PI+rudderRate*180/Math.PI)*dt+360)%360;
   f.groundTrack=(f.heading+Math.atan2(crossWind,Math.max(5,airSpeed))*180/Math.PI+360)%360;
   f.groundSpeed=Math.hypot(Math.max(0,airSpeed-headWind),crossWind)*3.6;
