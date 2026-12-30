@@ -18,7 +18,7 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['displayName','rank','durationSeconds','safeLanding','points','submittedAt'])
         && request.resource.data.points is list
-        && request.resource.data.points.size() <= 500;
+        && request.resource.data.points.size() <= 500\n        && request.resource.data.durationSeconds is number\n        && request.resource.data.safeLanding is bool;
       allow read, update, delete: if false;
     }
     match /leaderboard/{uid} {
