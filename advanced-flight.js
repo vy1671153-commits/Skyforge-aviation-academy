@@ -1,3 +1,4 @@
+import { groundBrakingRate } from "./flight-systems.js";
 /* Optional advanced point-mass flight model for SKYFORGE.
    Educational game physics only; not an aircraft flight-dynamics certification model. */
 export const WEATHER = {
@@ -25,9 +26,9 @@ export function aeroCoefficients(aoaDeg,flaps=0,gear=false){
   const cd=cd0+.052*cl*cl+stall*.16;
   return {cl,cd,stall};
 }
-export function stepAdvancedFlight(f,dt,{pitchInput=0,rollInput=0,yawInput=0,sim=null}={}){
+export function stepAdvancedFlight(f,dt,{pitchInput=0,rollInput=0,yawInput=0,sim=null,takeoffAllowed=true}={}){
   const w=WEATHER[f.weather]??WEATHER.calm,atm=atmosphere(f.alt,f.weather);
-  const mass=9000,wingArea=28,gravity=9.80665,thrustMax=76000;
+  const profile=f.aircraftProfile||{},mass=clamp(Number(profile.massKg)||9000,4500,20000),wingArea=clamp(Number(profile.wingAreaM2)||28,18,48),gravity=9.80665,thrustMax=clamp(Number(profile.thrustN)||76000,35000,140000),stallKmh=clamp(Number(profile.stallKmh)||175,130,250);
   const oldSpeed=Math.max(0,(Number(f.speed)||0)/3.6);
   const hdg=(Number(f.heading)||0)*Math.PI/180;
   const windDir=(w.direction||0)*Math.PI/180;
@@ -39,16 +40,20 @@ export function stepAdvancedFlight(f,dt,{pitchInput=0,rollInput=0,yawInput=0,sim
   const aoa=clamp((f.pitch||0)-(gamma*180/Math.PI),-30,30)+(f.trim||0);
   const flap=Math.max(0,Math.min(3,Number(f.flaps)||0));
   const coeff=aeroCoefficients(aoa,flap,f.gear);
-  const lift=q*wingArea*coeff.cl;
-  const drag=q*wingArea*coeff.cd*(w.drag||1);
-  const thrust=f.engine?thrustMax*clamp(f.throttle,0,1):0;
+  const lowSpeedStall=clamp((stallKmh-airSpeed*3.6)/Math.max(25,stallKmh*.32),0,1);
+  const lift=q*wingArea*coeff.cl*(1-.62*lowSpeedStall);
+  const drag=q*wingArea*coeff.cd*(w.drag||1)*(f.airbrake?1.65:1)*(1+.75*lowSpeedStall);
+  const brakingOnGround=!!f.brake&&f.alt<3; // ground wheel braking
+  const thrust=f.engine&&!brakingOnGround?thrustMax*clamp(f.throttle,0,1):0;
   const gammaRate=airSpeed>12?(lift*Math.cos((f.roll||0)*Math.PI/180)-mass*gravity*Math.cos(gamma))/(mass*airSpeed):0;
   f.flightPathAngle=clamp((gamma+gammaRate*dt)*180/Math.PI,-45,35);
   const gammaNew=f.flightPathAngle*Math.PI/180;
   let accel=(thrust-drag)/mass-gravity*Math.sin(gammaNew);
-  if(f.brake&&f.alt<3)accel-=3.2;
+  if(brakingOnGround)accel-=groundBrakingRate(f.speed,{wheelBrake:true,airbrake:!!f.airbrake})*.55/3.6;
+  else if(f.airbrake&&f.alt<3)accel-=groundBrakingRate(f.speed,{airbrake:true})/3.6;
   f.speed=clamp((oldSpeed+accel*dt)*3.6,0,900);
   f.vertical=airSpeed*Math.sin(gammaNew);
+  const onGround=(Number(f.alt)||0)<3&&!f.hasTakenOff;const takeoffReady=takeoffAllowed&&!!f.gear&&Number(f.pitch||0)>=4&&f.speed>=stallKmh*1.08;f.takeoffReady=takeoffReady;if(onGround&&!takeoffReady){f.vertical=0;f.flightPathAngle=0}
   f.alt=Math.max(0,(f.alt||0)+f.vertical*dt);
   const bank=(f.roll||0)*Math.PI/180;
   const turnRate=airSpeed>8?gravity*Math.tan(bank)/airSpeed:0;
@@ -62,7 +67,7 @@ export function stepAdvancedFlight(f,dt,{pitchInput=0,rollInput=0,yawInput=0,sim
   f.yawRate=(f.yawRate||0)+(yawInput*8-(f.yawRate||0)*2.5)*dt;
   f.roll=clamp((f.roll||0)+f.rollRate*dt+gust,-65,65);
   f.pitch=clamp((f.pitch||0)+f.pitchRate*dt,-30,30);
-  f.aoa=aoa;f.dynamicPressure=q;f.liftN=lift;f.dragN=drag;f.thrustN=thrust;
+  f.aoa=aoa;f.stallWarning=airSpeed*3.6<stallKmh*1.12||coeff.stall>.45;f.stalled=airSpeed*3.6<stallKmh*.82||coeff.stall>.82;f.dynamicPressure=q;f.liftN=lift;f.dragN=drag;f.thrustN=thrust;
   f.gForce=Math.max(0,Math.sqrt(lift*lift+drag*drag)/(mass*gravity));
   f.mach=airSpeed/atm.speedOfSoundMS;f.airDensity=atm.densityKgM3;
   f.windSpeed=w.wind;f.crosswind=crossWind;

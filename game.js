@@ -22,7 +22,8 @@ if (THREE) {
 }
 import { stepAdvancedFlight } from "./advanced-flight.js";
 import { createFrameStepper } from "./frame-pacing.js";
-import { updateLateralPosition, classifyGroundContact, scoreTrainingHit } from "./flight-systems.js";
+import { updateLateralPosition, classifyGroundContact, scoreTrainingHit, groundBrakingRate, pitchCommand } from "./flight-systems.js";
+import { assessMission, MISSIONS, AIRCRAFT_PROFILES, AIRPORTS } from "./advanced-systems.js";
 
 const $ = (s, root=document) => root.querySelector(s);
 const $$ = (s, root=document) => [...root.querySelectorAll(s)];
@@ -91,14 +92,40 @@ function updateEngineEffects(){
  if(!sim?.jet?.userData.engineFlames||!flight)return;const power=flight.engine?flight.throttle:0;
  for(let i=0;i<sim.jet.userData.engineFlames.length;i++){const flame=sim.jet.userData.engineFlames[i],core=i%2===1;flame.visible=power>.3;flame.material.opacity=flame.visible?(core ? 0.45 : 0.28+power*.65):0;flame.scale.setScalar(core ? 0.65+power*.55 : 0.55+power*1.15)}
 }
-function updateGearVisuals(j,f){
- if(!j||!f)return;const tr=f.gearTransition;let down=f.gear?1:0;
- if(tr){const t=THREE.MathUtils.clamp((performance.now()-tr.start)/2000,0,1),ease=t*t*(3-2*t);down=(tr.from?1:0)+((tr.to?1:0)-(tr.from?1:0))*ease;if(t>=1)f.gearTransition=null}
- if(j.userData.gearParts){for(const part of j.userData.gearParts){part.position.y=-.08-.55*down;part.scale.setScalar(.72+.28*down)}}
- if(j.userData.gearNodes){for(const part of j.userData.gearNodes)part.visible=down>.12}
+function createAnimatedLandingGear(jet){
+ if(!jet||jet.userData.animatedGear)return;
+ const metal=new THREE.MeshStandardMaterial({color:0x9eabb5,metalness:.82,roughness:.3});
+ const rubber=new THREE.MeshStandardMaterial({color:0x10151b,metalness:.05,roughness:.92});
+ const hub=new THREE.MeshStandardMaterial({color:0x687987,metalness:.78,roughness:.34});
+ const paint=new THREE.MeshStandardMaterial({color:0x687d8c,metalness:.62,roughness:.4});
+ const units=[],gearRoot=new THREE.Group(),parentScale=Math.max(.001,Math.abs(jet.scale?.x||1));gearRoot.name="sfAnimatedGearAssembly";gearRoot.scale.setScalar(1/parentScale);jet.add(gearRoot);
+ const addUnit=(name,x,z,side,radius,width)=>{
+  const pivot=new THREE.Group();pivot.name="sfAnimatedGear_"+name;pivot.position.set(x,-.13,z);
+  const strut=new THREE.Mesh(new THREE.CylinderGeometry(.035,.055,.52,12),metal);strut.position.y=-.25;pivot.add(strut);
+  const brace=new THREE.Mesh(new THREE.CylinderGeometry(.018,.024,.31,8),hub);brace.position.set(side*.09,-.22,.015);brace.rotation.z=side*.28;pivot.add(brace);
+  const wheel=new THREE.Group();wheel.position.set(side*.04,-.51,0);
+  const tyre=new THREE.Mesh(new THREE.TorusGeometry(radius*.72,radius*.28,10,22),rubber);tyre.rotation.y=Math.PI/2;wheel.add(tyre);
+  const rim=new THREE.Mesh(new THREE.CylinderGeometry(radius*.47,radius*.47,width,16),hub);rim.rotation.z=Math.PI/2;wheel.add(rim);
+  const axle=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,width*1.45,10),metal);axle.rotation.z=Math.PI/2;wheel.add(axle);
+  pivot.add(wheel);gearRoot.add(pivot);
+  const doorPivot=new THREE.Group();doorPivot.name="sfGearDoor_"+name;doorPivot.position.set(x,-.105,z);
+  const door=new THREE.Mesh(new THREE.BoxGeometry(name==="nose"?.34:.48,.035,name==="nose"?.82:.9),paint);door.position.x=side*(name==="nose"?.08:.16);doorPivot.add(door);gearRoot.add(doorPivot);
+  units.push({pivot,doorPivot,side});
+ };
+ addUnit("left-main",-.78,-.55,-1,.19,.12);
+ addUnit("right-main",.78,-.55,1,.19,.12);
+ addUnit("nose",0,1.3,1,.145,.1);
+ jet.userData.animatedGear=units;
 }
-function makeJet(color=0x9eafbd){
+function updateGearVisuals(j,f){
+ if(!j||!f)return;const tr=f.gearTransition;let down=f.gear?1:0,doorPulse=0;
+ if(tr){const t=THREE.MathUtils.clamp((performance.now()-tr.start)/3000,0,1),ease=t*t*(3-2*t);down=(tr.from?1:0)+((tr.to?1:0)-(tr.from?1:0))*ease;doorPulse=Math.sin(Math.PI*ease);if(t>=1)f.gearTransition=null}
+ if(j.userData.animatedGear){for(const unit of j.userData.animatedGear){unit.pivot.rotation.x=(1-down)*1.42;unit.doorPivot.rotation.z=unit.side*doorPulse*1.05}}
+ if(j.userData.gearNodes){for(const part of j.userData.gearNodes)part.visible=false}
+}
+function makeJet(color=0x9eafbd,variantOverride=state.selected){
  const g=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color,metalness:.58,roughness:.38}),dark=new THREE.MeshStandardMaterial({color:0x172c40,metalness:.62,roughness:.38}),glass=new THREE.MeshPhysicalMaterial({color:0x397f9a,metalness:.35,roughness:.12,transparent:true,opacity:.28,clearcoat:1,clearcoatRoughness:.08});
+ const variant=Math.max(0,Math.min(7,Number(variantOverride)||0));
  const add=(geo,m,p,r)=>{const o=new THREE.Mesh(geo,m);if(m===mat)o.userData.paintable=true;o.position.set(...p);if(r)o.rotation.set(...r);o.castShadow=true;o.receiveShadow=true;g.add(o);return o};
  // Aerodynamic F-15-inspired fallback: pointed nose, blended fuselage, swept wings and twin tails.
  const bodyProfile=[new THREE.Vector2(0,-3.55),new THREE.Vector2(.08,-3.25),new THREE.Vector2(.2,-2.55),new THREE.Vector2(.34,-1.45),new THREE.Vector2(.47,-.2),new THREE.Vector2(.43,1.25),new THREE.Vector2(.34,2.45),new THREE.Vector2(.28,3.15),new THREE.Vector2(.3,3.48)];
@@ -106,7 +133,17 @@ function makeJet(color=0x9eafbd){
  // Swept wings with a thin airfoil profile.
  for(const side of [-1,1]){
   const wingGeo=new THREE.BufferGeometry();
-  const a=[side*.36,.02,.9],b=[side*4.15,.02,-.45],c=[side*3.05,.02,-2.45],d=[side*.48,.02,-1.15];
+  const planforms=[
+   [.9,3.15,.25,2.45,-1.65,-1.15],
+   [1.35,3.2,-.35,2.7,-2.1,-1.05],
+   [.8,3.7,-.25,2.95,-2.35,-1.25],
+   [.9,4.15,-.45,3.05,-2.45,-1.15],
+   [.7,3.85,-.75,3.3,-2.8,-1.35],
+   [1.25,4.55,.05,3.55,-2.25,-1.0],
+   [.95,3.75,-.8,3.05,-2.55,-1.3],
+   [1.05,4.8,-.1,4.05,-2.75,-1.4]
+  ][variant];
+  const a=[side*.36,.02,planforms[0]],b=[side*planforms[1],.02,planforms[2]],c=[side*planforms[3],.02,planforms[4]],d=[side*.48,.02,planforms[5]];
   const top=[...a,...b,...c,...a,...c,...d],bottom=[a[0],-.11,a[2],b[0],-.11,b[2],c[0],-.11,c[2],a[0],-.11,a[2],c[0],-.11,c[2],d[0],-.11,d[2]];
   wingGeo.setAttribute("position",new THREE.Float32BufferAttribute([...top,...bottom],3));wingGeo.computeVertexNormals();
   const wing=new THREE.Mesh(wingGeo,new THREE.MeshStandardMaterial({color,metalness:.55,roughness:.4,side:THREE.DoubleSide}));wing.userData.paintable=true;wing.castShadow=true;wing.receiveShadow=true;g.add(wing);
@@ -125,19 +162,28 @@ function makeJet(color=0x9eafbd){
  // Raised two-piece canopy and nose sensor.
  const canopy=add(new THREE.SphereGeometry(1,20,14),glass,[0,.32,1.05]);canopy.scale.set(.34,.28,.86);
  add(new THREE.SphereGeometry(.09,12,8),dark,[0,.04,3.35]);
- // Landing gear remains retractable and keeps the original animation hook.
- const gearParts=[];
- for(const side of [-1,1]){
-  const gear=new THREE.Group();gear.name="sfMainGear"+side;
-  const strut=new THREE.Mesh(new THREE.CylinderGeometry(.045,.06,.62,10),dark);strut.position.set(0,-.28,0);gear.add(strut);
-  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.12,18),dark);wheel.rotation.z=Math.PI/2;wheel.position.set(0,-.58,.05);gear.add(wheel);
-  gear.position.set(side*.9,-.08,-.92);g.add(gear);gearParts.push(gear);
+ // Three-point retractable gear with articulated pivots, wheels and doors.
+ createAnimatedLandingGear(g);g.userData.fallbackAircraft=true;addCockpitInterior(g);addEngineEffects(g);
+ // Distinct procedural silhouettes for the eight fictional SKYFORGE airframes.
+ const wingSpan=[1.18,1.02,.94,1.0,1.12,1.28,1.05,1.38][variant];
+ g.scale.set(wingSpan,1,[.96,1,1.04,1,.98,1.08,1.02,1.12][variant]);
+ const detailMat=new THREE.MeshStandardMaterial({color:0x26394a,metalness:.62,roughness:.42});
+ const addDetail=(geo,x,y,z,rx=0,ry=0,rz=0)=>{const m=new THREE.Mesh(geo,detailMat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.castShadow=true;g.add(m);return m};
+ if([1,2,5,6].includes(variant)){
+  for(const side of [-1,1]){
+   const canardGeo=new THREE.BufferGeometry();
+   const span=variant===6?1.05:.82,forward=variant===5?2.05:1.82;
+   canardGeo.setAttribute("position",new THREE.Float32BufferAttribute([side*.28,.08,forward,side*span,.04,forward-.22,side*(span*.82),.04,forward-.82,side*.3,.08,forward-.5],3));canardGeo.computeVertexNormals();
+   const canard=new THREE.Mesh(canardGeo,new THREE.MeshStandardMaterial({color,metalness:.55,roughness:.4,side:THREE.DoubleSide}));canard.userData.paintable=true;g.add(canard);
+  }
  }
- const noseGear=new THREE.Group();noseGear.name="sfNoseGear";
- const noseStrut=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,.48,10),dark);noseStrut.position.set(0,-.22,0);noseGear.add(noseStrut);
- const noseWheel=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.1,14),dark);noseWheel.rotation.z=Math.PI/2;noseWheel.position.set(0,-.47,0);noseGear.add(noseWheel);
- noseGear.position.set(0,-.08,1.75);g.add(noseGear);gearParts.push(noseGear);
- g.userData.gearParts=gearParts;g.userData.fallbackAircraft=true;addCockpitInterior(g);addEngineEffects(g);
+ if(variant===1){for(const side of [-1,1])addDetail(new THREE.BoxGeometry(.82,.055,.34),side*.62,.02,1.72,0,side*.12,0)}
+ if(variant===2){for(const side of [-1,1])addDetail(new THREE.BoxGeometry(.18,.16,.92),side*1.15,-.02,-.55,0,0,side*.08)}
+ if(variant===4){for(const side of [-1,1])addDetail(new THREE.BoxGeometry(.12,.72,.48),side*.82,.38,-2.72,0,0,side*.18)}
+ if(variant===5){for(const side of [-1,1]){addDetail(new THREE.CylinderGeometry(.12,.15,.92,12),side*2.25,-.08,-.2,Math.PI/2,0,0);addDetail(new THREE.BoxGeometry(.24,.16,.55),side*2.65,-.08,-.35)}}
+ if(variant===6){for(const side of [-1,1])addDetail(new THREE.ConeGeometry(.12,.72,10),side*3.2,.02,-.45,Math.PI/2,0,0)}
+ if(variant===7){for(const side of [-1,1]){addDetail(new THREE.BoxGeometry(.18,.38,.65),side*.72,.32,-.15);addDetail(new THREE.CylinderGeometry(.16,.2,.7,12),side*.58,-.02,-2.8,Math.PI/2,0,0)}}
+ g.userData.aircraftVariant=variant;
  return g;
 }
 const getAircraftModelUrls=()=>[
@@ -151,7 +197,7 @@ function loadRealAircraft(sim,baseColor=0x9eafbd){
   if(!template||!sim.scene||!sim.jet||!sim.renderer?.domElement?.isConnected)return;
   const model=template.clone(true),bounds=new THREE.Box3().setFromObject(template),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3()),scale=5.8/(Math.max(size.x,size.z)||1);
   model.scale.setScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
-  const gearNodes=[];model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.metalness=Math.min(.75,o.material.metalness??.35);o.material.roughness=Math.max(.28,o.material.roughness??.5)}}if(/gear|wheel|tyre|tire/i.test(o.name))gearNodes.push(o)});model.userData.gearNodes=gearNodes;
+  const gearNodes=[];model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.metalness=Math.min(.75,o.material.metalness??.35);o.material.roughness=Math.max(.28,o.material.roughness??.5)}}if(/gear|wheel|tyre|tire/i.test(o.name))gearNodes.push(o)});model.userData.gearNodes=gearNodes;createAnimatedLandingGear(model);
   const old=sim.jet,pos=old.position.clone(),rot=old.rotation.clone();sim.scene.remove(old);model.position.add(pos);model.rotation.x+=rot.x;model.rotation.y+=rot.y;model.rotation.z+=rot.z;model.userData.isRealAircraft=true;model.name="F-15 Eagle · textured CC0 model";addCockpitInterior(model);addEngineEffects(model);sim.scene.add(model);sim.jet=model;
   applyLivery(model,readLivery(),baseColor);
  });
@@ -256,25 +302,63 @@ function createScene(host,opts={}){
  if(!host)return;
  try{const scene=new THREE.Scene();scene.background=new THREE.Color(opts.night?0x030914:opts.sky?0x173b58:0x091827);scene.fog=new THREE.Fog(opts.night?0x030914:0x091827,35,170);
  const camera=new THREE.PerspectiveCamera(55,1,.1,500);camera.position.set(opts.follow?0:8,opts.follow?4:6,opts.follow?10:11);
- const quality=opts.low?"low":(state.settings.graphics||"medium");const renderer=new THREE.WebGLRenderer({antialias:quality!=="low",alpha:false,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio||1,quality==="low"?.85:quality==="high"?1.5:1.25));renderer.shadowMap.enabled=quality!=="low";renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;host.appendChild(renderer.domElement);
+ const quality=opts.low?"low":(state.settings.graphics||"medium");const renderer=new THREE.WebGLRenderer({antialias:quality!=="low",alpha:false,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio||1,quality==="low"?.85:quality==="high"?1.5:1.25));renderer.shadowMap.enabled=quality!=="low";window.__skyforgeActiveRenderer=renderer;window.__skyforgeApplyGraphicsQuality=(level)=>{const ratios={low:.8,medium:1,high:1.35,ultra:1.65};renderer.setPixelRatio(Math.min(devicePixelRatio||1,ratios[level]||1));renderer.shadowMap.enabled=level!=="low";renderer.shadowMap.needsUpdate=true;renderer.setSize(host.clientWidth||640,host.clientHeight||360,false)};renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;host.appendChild(renderer.domElement);
  scene.add(new THREE.HemisphereLight(opts.night?0x24334d:0xc6e7ff,0x263342,opts.night?.55:1.8));
  const sun=new THREE.DirectionalLight(opts.night?0x6d88c4:0xffffff,opts.night?.35:2.5);sun.position.set(-15,25,12);sun.castShadow=quality!=="low";sun.shadow.mapSize.set(quality==="high"?2048:1024,quality==="high"?2048:1024);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;sun.shadow.camera.far=220;scene.add(sun);
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshStandardMaterial({color:opts.night?0x07111c:0x263c38,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.5;scene.add(ground);
- const runwayGroup=new THREE.Group();runwayGroup.name="sfRunwayMotion";
+ const runwayGroup=new THREE.Group();runwayGroup.name="sfRunwayMotion";const airportId=opts.airport||"tezu";const runwayLabels={tezu:["09","27"],highland:["04","22"],coast:["18","36"],desert:["13","31"],carrier:["09","27"]}[airportId]||["09","27"];
  const asphaltCanvas=document.createElement("canvas");asphaltCanvas.width=512;asphaltCanvas.height=1024;const asphaltCtx=asphaltCanvas.getContext("2d");asphaltCtx.fillStyle="#343b43";asphaltCtx.fillRect(0,0,512,1024);let noiseSeed=9271;const rand=()=>{noiseSeed=(noiseSeed*1664525+1013904223)>>>0;return noiseSeed/4294967296};for(let n=0;n<11500;n++){const shade=Math.floor(35+rand()*38);asphaltCtx.fillStyle="rgba("+shade+","+shade+","+shade+", "+(.08+rand()*.2)+")";const size=.4+rand()*2.2;asphaltCtx.fillRect(rand()*512,rand()*1024,size,size)}for(let n=0;n<9;n++){asphaltCtx.fillStyle="rgba(12,17,22,.13)";asphaltCtx.fillRect(90+n*42,0,3,1024)}
  const asphaltTexture=new THREE.CanvasTexture(asphaltCanvas);asphaltTexture.wrapS=THREE.RepeatWrapping;asphaltTexture.wrapT=THREE.RepeatWrapping;asphaltTexture.repeat.set(1,5);asphaltTexture.colorSpace=THREE.SRGBColorSpace;
  const runway=new THREE.Mesh(new THREE.PlaneGeometry(13,170),new THREE.MeshStandardMaterial({map:asphaltTexture,color:0xffffff,roughness:.96}));runway.rotation.x=-Math.PI/2;runway.position.set(0,-.47,-24);runwayGroup.add(runway);
  for(let i=0;i<15;i++){const mark=new THREE.Mesh(new THREE.PlaneGeometry(.35,4),new THREE.MeshBasicMaterial({color:opts.night?0xffd56b:0xdce5e8}));mark.rotation.x=-Math.PI/2;mark.position.set(0,-.44,48-i*10);runwayGroup.add(mark)}
- for(const [z,marking] of [[39,"09"],[-87,"27"]]){const numberCanvas=document.createElement("canvas");numberCanvas.width=256;numberCanvas.height=128;const numberCtx=numberCanvas.getContext("2d");numberCtx.clearRect(0,0,256,128);numberCtx.fillStyle="#f2f4ed";numberCtx.font="bold 92px Arial";numberCtx.textAlign="center";numberCtx.textBaseline="middle";numberCtx.fillText(marking,128,64);const numberTexture=new THREE.CanvasTexture(numberCanvas);numberTexture.colorSpace=THREE.SRGBColorSpace;const number=new THREE.Mesh(new THREE.PlaneGeometry(3.2,1.7),new THREE.MeshBasicMaterial({map:numberTexture,transparent:true,side:THREE.DoubleSide,depthWrite:false}));number.rotation.x=-Math.PI/2;number.position.set(0,-.435,z);runwayGroup.add(number)}
+ for(const [z,marking] of [[39,runwayLabels[0]],[-87,runwayLabels[1]]]){const numberCanvas=document.createElement("canvas");numberCanvas.width=256;numberCanvas.height=128;const numberCtx=numberCanvas.getContext("2d");numberCtx.clearRect(0,0,256,128);numberCtx.fillStyle="#f2f4ed";numberCtx.font="bold 92px Arial";numberCtx.textAlign="center";numberCtx.textBaseline="middle";numberCtx.fillText(marking,128,64);const numberTexture=new THREE.CanvasTexture(numberCanvas);numberTexture.colorSpace=THREE.SRGBColorSpace;const number=new THREE.Mesh(new THREE.PlaneGeometry(3.2,1.7),new THREE.MeshBasicMaterial({map:numberTexture,transparent:true,side:THREE.DoubleSide,depthWrite:false}));number.rotation.x=-Math.PI/2;number.position.set(0,-.435,z);runwayGroup.add(number)}
  for(const x of [-7.3,7.3])for(let i=0;i<18;i++){const lamp=new THREE.Mesh(new THREE.SphereGeometry(.13,8,8),new THREE.MeshBasicMaterial({color:opts.night?0xffd46b:0x65dbea,toneMapped:false}));lamp.position.set(x,-.1,55-i*9);runwayGroup.add(lamp);if(opts.night){const l=new THREE.PointLight(0xffc76a,1.5,9);l.position.copy(lamp.position);runwayGroup.add(l)}}
  scene.add(runwayGroup);
+ const airportConfig={tezu:{heading:90,width:1,length:1,terrain:"valley"},highland:{heading:40,width:.92,length:.76,terrain:"mountain"},coast:{heading:180,width:1.12,length:1.12,terrain:"coast"},desert:{heading:130,width:1.25,length:1.3,terrain:"desert"},carrier:{heading:90,width:2.15,length:1.72,terrain:"carrier"}}[airportId]||{heading:90,width:1,length:1,terrain:"valley"};
+ runwayGroup.scale.set(airportConfig.width,1,airportConfig.length);
+ runwayGroup.rotation.y=(airportConfig.heading-90)*Math.PI/180;
+ const concrete=new THREE.MeshStandardMaterial({color:0x65717a,roughness:.9}),glassTower=new THREE.MeshStandardMaterial({color:0x183d52,metalness:.3,roughness:.2}),buildingMat=new THREE.MeshStandardMaterial({color:0x8997a1,roughness:.85});
+ const terminal=new THREE.Group();terminal.position.set(20,-.25,-38);terminal.add(new THREE.Mesh(new THREE.BoxGeometry(17,4,9),buildingMat));const terminalGlass=new THREE.Mesh(new THREE.BoxGeometry(17,1.7,.12),glassTower);terminalGlass.position.set(0,.25,4.56);terminal.add(terminalGlass);scene.add(terminal);terminal.visible=airportId!=="carrier";
+ const tower=new THREE.Group();tower.position.set(29,-.3,-30);const shaft=new THREE.Mesh(new THREE.BoxGeometry(2.2,12,2.2),concrete);shaft.position.y=6;tower.add(shaft);const cab=new THREE.Mesh(new THREE.BoxGeometry(4.5,2.4,4.5),glassTower);cab.position.y=12.5;tower.add(cab);const roof=new THREE.Mesh(new THREE.BoxGeometry(5,.35,5),concrete);roof.position.y=13.9;tower.add(roof);scene.add(tower);tower.visible=airportId!=="carrier";
+ const taxiway=new THREE.Mesh(new THREE.PlaneGeometry(8,55),new THREE.MeshStandardMaterial({color:0x404b52,roughness:1}));taxiway.rotation.x=-Math.PI/2;taxiway.position.set(12,-.46,-10);scene.add(taxiway);taxiway.visible=airportId!=="carrier";
+ if(airportConfig.terrain==="mountain"||airportConfig.terrain==="valley"){
+  for(let n=0;n<13;n++){const peak=new THREE.Mesh(new THREE.ConeGeometry(13+(n%3)*5,35+(n%4)*13,7),new THREE.MeshStandardMaterial({color:n%2?0x425a57:0x64736b,roughness:1}));peak.position.set((n-6)*27,-3,-115-(n%3)*23);scene.add(peak)}
+  if(airportConfig.terrain==="valley"){
+   const riverPoints=[new THREE.Vector3(-190,-.58,-150),new THREE.Vector3(-115,-.58,-95),new THREE.Vector3(-150,-.58,-20),new THREE.Vector3(-85,-.58,55),new THREE.Vector3(-150,-.58,150)];
+   const river=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(riverPoints),80,5,8,false),new THREE.MeshStandardMaterial({color:0x287d91,roughness:.25,metalness:.08}));scene.add(river);
+   for(let n=0;n<22;n++){const tree=new THREE.Group();const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.26,2.2,6),new THREE.MeshStandardMaterial({color:0x584332}));trunk.position.y=1.1;tree.add(trunk);const crown=new THREE.Mesh(new THREE.ConeGeometry(1.35,3.7,7),new THREE.MeshStandardMaterial({color:n%2?0x315d49:0x477052,roughness:1}));crown.position.y=3.5;tree.add(crown);tree.position.set((n%2?1:-1)*(25+(n%5)*9),-.45,-145+n*12);scene.add(tree)}
+  }else{
+   for(let n=0;n<8;n++){const ridge=new THREE.Mesh(new THREE.ConeGeometry(5,24,5),new THREE.MeshStandardMaterial({color:0x78827b,roughness:1}));ridge.position.set((n-4)*16,-.3,-52-n*8);scene.add(ridge)}
+   for(let n=0;n<6;n++){const light=new THREE.Mesh(new THREE.SphereGeometry(.34,8,8),new THREE.MeshBasicMaterial({color:0xffc86e,toneMapped:false}));light.position.set((n-2.5)*5,.45,55+n*5);scene.add(light)}
+  }
+ }
+ if(airportConfig.terrain==="coast"||airportConfig.terrain==="carrier"){
+  const water=new THREE.Mesh(new THREE.PlaneGeometry(650,650),new THREE.MeshStandardMaterial({color:0x164a65,roughness:.38,metalness:.12}));water.rotation.x=-Math.PI/2;water.position.set(0,-.62,-45);scene.add(water);
+  if(airportConfig.terrain==="coast"){const beach=new THREE.Mesh(new THREE.PlaneGeometry(90,24),new THREE.MeshStandardMaterial({color:0xb4a17a,roughness:1}));beach.rotation.x=-Math.PI/2;beach.position.set(-35,-.57,-45);scene.add(beach)}
+ }
+ if(airportConfig.terrain==="coast"){
+  const lighthouse=new THREE.Group();lighthouse.position.set(-58,0,-75);
+  const towerBody=new THREE.Mesh(new THREE.CylinderGeometry(1.5,2.4,13,12),new THREE.MeshStandardMaterial({color:0xe2e0d3,roughness:.8}));towerBody.position.y=6.5;lighthouse.add(towerBody);
+  const lantern=new THREE.Mesh(new THREE.CylinderGeometry(2.1,2.1,2,12),glassTower);lantern.position.y=13.5;lighthouse.add(lantern);
+  const beacon=new THREE.PointLight(0xffd77a,2.4,75);beacon.position.y=14;lighthouse.add(beacon);scene.add(lighthouse);
+ }
+ if(airportConfig.terrain==="desert"){
+  for(let n=0;n<9;n++){const mesa=new THREE.Mesh(new THREE.CylinderGeometry(8+(n%3)*4,12+(n%3)*5,12+(n%4)*5,7),new THREE.MeshStandardMaterial({color:0x92734f,roughness:1}));mesa.position.set((n-4)*34,4,-110-(n%2)*30);scene.add(mesa)}
+ }
+ if(airportConfig.terrain==="carrier"){
+  const hull=new THREE.Mesh(new THREE.BoxGeometry(33,2.2,205),new THREE.MeshStandardMaterial({color:0x293c4b,metalness:.5,roughness:.6}));hull.position.set(0,-1.5,-24);scene.add(hull);
+  const island=new THREE.Mesh(new THREE.BoxGeometry(8,10,12),buildingMat);island.position.set(20,4,-70);scene.add(island);
+  for(const z of [12,5,-2,-9]){const wire=new THREE.Mesh(new THREE.BoxGeometry(27,.055,.09),new THREE.MeshStandardMaterial({color:0xd8e0e4,metalness:.82,roughness:.25}));wire.position.set(0,-.28,z);scene.add(wire)}
+  const deckCentre=new THREE.Mesh(new THREE.PlaneGeometry(.18,190),new THREE.MeshBasicMaterial({color:0xf4c95e}));deckCentre.rotation.x=-Math.PI/2;deckCentre.position.set(0,-.255,-24);scene.add(deckCentre);
+  const landingOptic=new THREE.Group();landingOptic.position.set(-13,.4,-70);for(let n=0;n<5;n++){const lamp=new THREE.Mesh(new THREE.SphereGeometry(.24,8,8),new THREE.MeshBasicMaterial({color:n===2?0xff4e45:0xffc66b,toneMapped:false}));lamp.position.set(0,n*.42,0);landingOptic.add(lamp)}scene.add(landingOptic);
+ }
  const naturalBackdrop=addNaturalAirportBackdrop(scene,!!opts.night,quality);const airportDetails=addAirportEnvironment(scene,!!opts.night);const route=opts.route?addRouteMission(scene):null;
  const jet=makeJet(opts.jetColor||0x9eafbd);scene.add(jet);
  const targets=[];if(opts.targets){for(let i=0;i<5;i++){const target=new THREE.Mesh(new THREE.IcosahedronGeometry(1.45,1),new THREE.MeshStandardMaterial({color:0xff914f,emissive:0x8b2e0b,emissiveIntensity:.8,metalness:.2,roughness:.38}));target.position.set((i%2?1:-1)*(18+i*8),5,-65-i*28);target.userData.hit=false;target.userData.pending=false;const ring=new THREE.Mesh(new THREE.TorusGeometry(2.35,.09,8,32),new THREE.MeshBasicMaterial({color:0xffc16e,toneMapped:false}));ring.rotation.x=Math.PI/2;target.add(ring);const beacon=new THREE.PointLight(0xff7b42,1.8,16);target.add(beacon);scene.add(target);targets.push(target)}}
  let controls=null;if(!opts.follow&&OrbitControls){controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.autoRotate=true;controls.autoRotateSpeed=.5}
  let w=host.clientWidth,h=host.clientHeight;const resize=()=>{w=Math.max(host.clientWidth,1);h=Math.max(host.clientHeight,1);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)};const ro=typeof ResizeObserver!=="undefined"?new ResizeObserver(resize):null;if(ro)ro.observe(host);else window.addEventListener("resize",resize);resize();
  const projectiles=[],effects=[];let disposed=false,raf,frameCallback=null,lastFrameTime=performance.now();function loop(now){if(disposed)return;raf=requestAnimationFrame(loop);const frameDt=Math.min(Math.max((now-lastFrameTime)/1000,0),.05);lastFrameTime=now;if(frameCallback)frameCallback(frameDt,now);if(disposed)return;if(controls)controls.update();renderer.render(scene,camera)}raf=requestAnimationFrame(loop);
- const cleanup=()=>{disposed=true;cancelAnimationFrame(raf);ro?.disconnect();if(!ro)window.removeEventListener("resize",resize);controls?.dispose();renderer.dispose();host.replaceChildren()};
+ const cleanup=()=>{disposed=true;cancelAnimationFrame(raf);if(window.__skyforgeActiveRenderer===renderer){window.__skyforgeActiveRenderer=null;window.__skyforgeApplyGraphicsQuality=null}ro?.disconnect();if(!ro)window.removeEventListener("resize",resize);controls?.dispose();renderer.dispose();host.replaceChildren()};
  return {scene,camera,renderer,jet,targets,projectiles,effects,runwayGroup,naturalBackdrop,airportDetails,route,setFrameCallback(callback){frameCallback=typeof callback==="function"?callback:null},cleanup};
  }catch(error){console.warn("SKYFORGE 3D unavailable; continuing in safe 2D mode.",error);host.innerHTML="<div class='sf-webgl-fallback'><div>3D GRAPHICS UNAVAILABLE</div><p>SKYFORGE will continue without the 3D preview. Try Low graphics or a browser with WebGL enabled.</p></div>";return null}
 }
@@ -374,11 +458,12 @@ function settings(){
  document.body.appendChild(el);$("#graphics").value=state.settings.graphics;$("#units").value=state.settings.units
 }
 let sim=null,flight=null,keys={},flightLoop=0,simRAF=0,held={},joystick={x:0,y:0};
+window.__skyforgeGetFlightState=()=>flight?({...flight,worldX:Number(flight.worldX)||0,worldY:2+(Number(flight.alt)||0)*.003,worldZ:Number(flight.worldZ)||0,atc:{...(window.__skyforgeATCState||{})}}):null;
 const controlNames=["PITCH UP","PITCH DOWN","ROLL LEFT","ROLL RIGHT","YAW LEFT","YAW RIGHT","THROTTLE +","THROTTLE −","AIRBRAKE","GEAR","FLAPS","BRAKES","ENGINE","CAMERA","INSTRUMENTS","AUTOPILOT","TRIM +","TRIM −","PAUSE","MISSION"];
-function flightStart(mode){if(!localStorage.getItem("skyforge-device-mode-v1")){screen('<div class="screen"><div class="eyebrow">PRE-FLIGHT TUTORIAL / DEVICE SETUP</div><h2>CHOOSE YOUR <em>CONTROLS.</em></h2><p class="muted">Before the sortie starts, tell SKYFORGE which device you are using. Laptop users can fly with keyboard keys; mobile and tablet users keep the touchscreen joystick and buttons.</p><div class="grid two-col" style="margin-top:22px"><button class="panel" id="sfChooseLaptop"><h3>LAPTOP / COMPUTER</h3><p class="muted">Use W, A, S, D, Q, E and system shortcut keys. A compact key guide appears in flight.</p></button><button class="panel" id="sfChooseTouch"><h3>MOBILE / TABLET</h3><p class="muted">Use the virtual joystick, throttle slider and touch control buttons.</p></button></div><p class="muted">Your selection is saved on this device.</p></div>');$("#sfChooseLaptop").onclick=()=>{localStorage.setItem("skyforge-device-mode-v1","laptop");flightStart(mode)};$("#sfChooseTouch").onclick=()=>{localStorage.setItem("skyforge-device-mode-v1","touch");flightStart(mode)};return}disposeScenes();flight={mode,alt:0,speed:0,hasTakenOff:false,phase:"TAKE-OFF",heading:90,pitch:0,roll:0,yaw:0,throttle:0,gear:true,flaps:1,brake:false,engine:true,paused:false,fuel:100,vertical:0,score:0,time:0,landed:false,targets:0,trim:0,external:false,cameraFollow:true,cameraMode:"cockpit",lateralOffset:0,nextGunAt:0,nextMissileAt:0,physicsMode:localStorage.getItem("skyforge-physics-mode")||"classic",weather:localStorage.getItem("skyforge-weather")||"calm",scenery:localStorage.getItem("skyforge-scenery")||"standard",flightPathAngle:0};renderFlight()}
+function flightStart(mode){if(!localStorage.getItem("skyforge-device-mode-v1")){screen('<div class="screen"><div class="eyebrow">PRE-FLIGHT TUTORIAL / DEVICE SETUP</div><h2>CHOOSE YOUR <em>CONTROLS.</em></h2><p class="muted">Before the sortie starts, tell SKYFORGE which device you are using. Laptop users can fly with keyboard keys; mobile and tablet users keep the touchscreen joystick and buttons.</p><div class="grid two-col" style="margin-top:22px"><button class="panel" id="sfChooseLaptop"><h3>LAPTOP / COMPUTER</h3><p class="muted">Use W, A, S, D, Q, E and system shortcut keys. A compact key guide appears in flight.</p></button><button class="panel" id="sfChooseTouch"><h3>MOBILE / TABLET</h3><p class="muted">Use the virtual joystick, throttle slider and touch control buttons.</p></button></div><p class="muted">Your selection is saved on this device.</p></div>');$("#sfChooseLaptop").onclick=()=>{localStorage.setItem("skyforge-device-mode-v1","laptop");flightStart(mode)};$("#sfChooseTouch").onclick=()=>{localStorage.setItem("skyforge-device-mode-v1","touch");flightStart(mode)};return}disposeScenes();flight={mode,alt:0,speed:0,hasTakenOff:false,phase:"TAKE-OFF",heading:90,pitch:0,roll:0,yaw:0,throttle:0,gear:true,flaps:1,brake:false,engine:true,paused:false,fuel:100,vertical:0,score:0,time:0,landed:false,targets:0,trim:0,external:false,cameraFollow:true,cameraMode:"cockpit",lateralOffset:0,nextGunAt:0,nextMissileAt:0,physicsMode:localStorage.getItem("skyforge-physics-mode")||"classic",weather:localStorage.getItem("skyforge-weather")||"calm",scenery:localStorage.getItem("skyforge-scenery")||"standard",flightPathAngle:0};flight.aircraftProfile=AIRCRAFT_PROFILES[state.selected]||AIRCRAFT_PROFILES[0];const departureAirport=AIRPORTS.find(a=>a.id===(localStorage.getItem("skyforge-selected-airport")||"tezu"))||AIRPORTS[0];flight.airportElevationM=departureAirport.elevationM;flight.airportOriginX=departureAirport.worldX||0;flight.airportOriginZ=departureAirport.worldZ||0;flight.worldX=flight.airportOriginX;flight.worldZ=flight.airportOriginZ;flight.missionWaypoint=localStorage.getItem("skyforge-active-mission")==="mountain"?{x:flight.airportOriginX,z:flight.airportOriginZ+150,altitudeM:800,label:"VALLEY CHECKPOINT"}:null;renderFlight()}
 window.__skyforgeStartFlight=flightStart;
 function renderFlight(){const mode=flight.mode;const label={routine:"ROUTINE FLIGHT",airstrike:"AIRSTRIKE CHALLENGE",night:"NIGHT FLYING",route:"AIRPORT-TO-AIRPORT"}[mode];screen('<div class="screen flight-screen"><div class="flight-header"><div><div class="eyebrow">LIVE SORTIE / '+label+'</div><h2>FLIGHT <em>DECK.</em></h2></div><div class="flight-actions">'+button("Ⅱ PAUSE","pause","btn secondary")+button("EXIT SORTIE","exitFlight","btn ghost")+'</div></div><div class="sf-flight-options"><label>FLIGHT MODEL <select id="physicsMode"><option value="classic">Classic flight model (original)</option><option value="advanced">Advanced aerodynamic model (new)</option></select></label><label>WEATHER <select id="weatherMode"><option value="calm">Original: Calm / clear</option><option value="cloudy">Cloudy</option><option value="crosswind">Crosswind</option><option value="rain">Rain</option><option value="fog">Fog</option><option value="turbulence">Gusty / turbulence</option></select></label><label>SCENERY <select id="sceneryMode"><option value="standard">Original scenery</option><option value="alpine">Alpine range</option><option value="coastal">Coastal landscape</option><option value="desert">Desert terrain</option><option value="city">City outskirts</option></select></label><label>PAINT SCHEME <select id="paintMode"><option value="default">Original aircraft paint</option><option value="arctic">Arctic white</option><option value="midnight">Midnight blue</option><option value="crimson">Crimson</option><option value="emerald">Emerald</option></select></label><label>WING MARKINGS <select id="markingMode"><option value="none">No markings</option><option value="cyan">Cyan stripe</option><option value="orange">Orange stripe</option><option value="white">White stripe</option></select></label><button class="sf-secondary" id="applyFlightOptions" type="button">APPLY OPTIONS</button><span class="sf-option-note">Original settings remain available. New options apply to this sortie.</span></div><div class="flight-layout"><div class="sim-view"><div id="sim3d" class="sim-canvas"></div><div class="sf-camera-picker"><label for="cameraMode">CAMERA VIEW</label><select id="cameraMode"><option value="cockpit">1 · PILOT / COCKPIT</option><option value="rear">2 · REAR CHASE</option><option value="below">3 · BELOW VIEW</option><option value="top">4 · TOP VIEW</option><option value="front">5 · FRONT / FORWARD FLIGHT VIEW</option><option value="nose">6 · FRONT EXTERNAL (NOSE VIEW)</option></select></div><div class="hud"><div class="hud-col"><div class="hud-box"><span>ALTITUDE MSL</span><b id="hudAlt">300</b> <small>m</small></div><div class="hud-box"><span>AGL</span><b id="hudAgl">300</b> <small>m</small></div><div class="hud-box"><span>AIRSPEED</span><b id="hudSpeed">0</b> <small>km/h</small></div><div class="hud-box"><span>THROTTLE</span><b id="hudThrottle">0</b><small>%</small></div><div class="hud-box sf-combat-score" id="combatScoreBox"><span>MISSION SCORE</span><b id="combatScore">0</b><small>TARGETS <b id="combatTargets">0/5</b></small></div></div><div class="hud-col"><div class="hud-box"><span>HEADING</span><b id="hudHeading">090</b><small>°</small></div><div class="hud-box"><span>MACH</span><b id="hudMach">0.00</b></div><div class="hud-box"><span>VERT. SPEED</span><b id="hudVS">0.0</b><small>m/s</small></div></div></div><div class="crosshair">＋</div><div id="missionBanner" class="mission-banner">ENGINE READY · INCREASE THROTTLE TO BEGIN TAXI</div></div><aside class="flight-sidebar"><div class="telemetry-panel"><div class="panel-title">FLIGHT TELEMETRY</div><div class="telemetry-grid"><div><span>G-FORCE</span><b id="gForce">1.0 G</b></div><div><span>ANGLE OF ATTACK</span><b id="aoa">0°</b></div><div><span>ENGINE RPM</span><b id="rpm">0</b></div><div><span>FUEL</span><b id="fuel">100%</b></div><div><span>GEAR / FLAPS</span><b id="gearState">DOWN / 1</b></div><div><span>STATUS</span><b id="status">READY</b></div></div><div class="throttle-control" style="margin-top:13px"><div class="throttle-label"><span>THROTTLE</span><b id="throttleText">0%</b></div><input id="throttle" type="range" min="0" max="100" value="0"></div></div><div class="control-pad"><h4>VIRTUAL JOYSTICK / PITCH + ROLL</h4><p class="muted sf-joystick-help">PULL BACK = NOSE UP · PUSH FORWARD = NOSE DOWN</p><div class="joystick-wrap"><div id="joystick" class="joystick"><div class="stick" id="stick"></div></div></div></div><div class="control-pad"><h4>FLIGHT CONTROL SURFACES</h4><div class="control-grid">'+["PITCH UP","PITCH DN","ROLL L","ROLL R","YAW L","YAW R"].map((x,i)=>'<button class="control-btn" data-hold="'+["pitchUp","pitchDown","rollLeft","rollRight","yawLeft","yawRight"][i]+'">'+x+'</button>').join("")+'</div></div><div class="control-pad"><h4>AIRCRAFT SYSTEMS</h4><div class="control-grid">'+["AIRBRAKE","GEAR","FLAPS","BRAKES","ENGINE","CAMERA","INSTR.","AUTOPILOT","TRIM +","TRIM −","THR +","THR −","PAUSE","MISSION","MISSILE ∞","GUN ∞"].map((x,i)=>'<button class="control-btn" data-system="'+["airbrake","gear","flaps","brakes","engine","camera","instruments","autopilot","trimUp","trimDown","throttleUp","throttleDown","pause","mission","practiceMissile","practiceGun"][i]+'">'+x+'</button>').join("")+'</div></div></aside></div><div class="instrument-row"><span class="mini-instrument">PITCH <b id="pitchVal">0°</b></span><span class="mini-instrument">ROLL <b id="rollVal">0°</b></span><span class="mini-instrument">WIND <b>CALM</b></span><span class="mini-instrument">MISSION <b>'+label+'</b></span></div></div>',"screen flight-screen");
- sim=createScene($("#sim3d"),{follow:true,night:mode==="night",targets:mode==="airstrike",route:mode==="route",low:state.settings.graphics==="low",jetColor:aircraft[state.selected][5],scenery:flight.scenery});if(sim){sim.camera.position.set(0,4,10);sim.jet.position.set(0,2,6);sim.jet.rotation.y=Math.PI;applyLivery(sim.jet,readLivery(),aircraft[state.selected][5]);loadRealAircraft(sim,aircraft[state.selected][5]);applySceneryPreset(sim.scene,flight.scenery);applyWeatherVisuals(sim.scene,flight.weather);sceneInstances.push(sim.cleanup)}
+ sim=createScene($("#sim3d"),{follow:true,night:mode==="night",targets:mode==="airstrike",route:mode==="route",low:state.settings.graphics==="low",jetColor:aircraft[state.selected][5],scenery:flight.scenery,airport:localStorage.getItem("skyforge-selected-airport")||"tezu"});if(sim){sim.camera.position.set(0,4,10);sim.jet.position.set(0,2,6);sim.jet.rotation.y=Math.PI;applyLivery(sim.jet,readLivery(),aircraft[state.selected][5]);if(state.selected===3)loadRealAircraft(sim,aircraft[state.selected][5]);applySceneryPreset(sim.scene,flight.scenery);applyWeatherVisuals(sim.scene,flight.weather);sceneInstances.push(sim.cleanup)}
  if(mode!=="airstrike")$("#combatScoreBox")?.remove();$("#physicsMode").value=flight.physicsMode;$("#weatherMode").value=flight.weather;$("#sceneryMode").value=flight.scenery;$("#paintMode").value=readLivery().paint;$("#markingMode").value=readLivery().marking;
  $("#applyFlightOptions").onclick=()=>{flight.physicsMode=$("#physicsMode").value;flight.weather=$("#weatherMode").value;flight.scenery=$("#sceneryMode").value;localStorage.setItem("skyforge-physics-mode",flight.physicsMode);localStorage.setItem("skyforge-weather",flight.weather);localStorage.setItem("skyforge-scenery",flight.scenery);const livery={paint:$("#paintMode").value,marking:$("#markingMode").value};localStorage.setItem(LIVERY_STORE,JSON.stringify(livery));applySceneryPreset(sim?.scene,flight.scenery);applyWeatherVisuals(sim?.scene,flight.weather);applyLivery(sim?.jet,livery,aircraft[state.selected][5]);if(flight.physicsMode==="classic"&&flight.weather!=="calm")toast("Weather visuals active. Select Advanced model for weather-driven flight physics.");else toast("Options applied: "+flight.physicsMode+" · "+flight.weather)};
  $("#cameraMode").value=flight.cameraMode;$("#cameraMode").onchange=e=>{flight.cameraMode=e.target.value;toast("Camera: "+e.target.selectedOptions[0].text)};
@@ -442,6 +527,44 @@ function updateFlightCamera(dt=1/60){
  else{eye=local(0,2.2,13);target=local(0,.05,0)}
  const cameraBlend=1-Math.exp(-18*Math.max(0,dt));sim.camera.position.lerp(eye,cameraBlend);sim.camera.up.set(0,1,0).applyQuaternion(j.quaternion);sim.camera.lookAt(target);
 }
+function createRemotePilotLabel(name){
+ const canvas=document.createElement("canvas");canvas.width=512;canvas.height=128;
+ const ctx=canvas.getContext("2d");ctx.fillStyle="rgba(3,13,24,.82)";ctx.fillRect(8,12,496,104);
+ ctx.strokeStyle="#54d9e8";ctx.lineWidth=5;ctx.strokeRect(8,12,496,104);
+ ctx.fillStyle="#e8f8ff";ctx.font="bold 42px Arial";ctx.textAlign="center";ctx.textBaseline="middle";
+ ctx.fillText(String(name||"GUEST PILOT").slice(0,22).toUpperCase(),256,64);
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+ const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false}));
+ sprite.scale.set(5.2,1.3,1);sprite.position.set(0,3.1,0);return sprite;
+}
+function updateRemotePilots(dt=1/60){
+ if(!sim?.scene)return;
+ if(!sim.remotePilots)sim.remotePilots=new Map();
+ const peers=(window.__skyforgeRemotePilots||[]).slice(0,24),active=new Set();
+ const blend=1-Math.exp(-Math.max(.001,Math.min(.1,dt))*5);
+ for(const peer of peers){
+  const pose=peer.pose;if(!pose||Date.now()-Number(pose.updatedAt||0)>7000)continue;
+  active.add(peer.id);let aircraft=sim.remotePilots.get(peer.id);
+  if(!aircraft){
+   aircraft=makeJet(0x4aa7bb,Number(pose.aircraftIndex)||0);aircraft.scale.setScalar(.52);aircraft.userData.remotePilot=true;aircraft.userData.aircraftIndex=Number(pose.aircraftIndex)||0;
+   aircraft.userData.nameLabel=createRemotePilotLabel(peer.displayName);aircraft.add(aircraft.userData.nameLabel);
+   aircraft.userData.targetPosition=new THREE.Vector3();aircraft.userData.targetYaw=0;
+   sim.scene.add(aircraft);sim.remotePilots.set(peer.id,aircraft);
+  }
+  if(aircraft.userData.aircraftIndex!==(Number(pose.aircraftIndex)||0)){sim.scene.remove(aircraft);aircraft=makeJet(0x4aa7bb,Number(pose.aircraftIndex)||0);aircraft.scale.setScalar(.52);aircraft.userData.remotePilot=true;aircraft.userData.aircraftIndex=Number(pose.aircraftIndex)||0;aircraft.userData.nameLabel=createRemotePilotLabel(peer.displayName);aircraft.add(aircraft.userData.nameLabel);aircraft.userData.targetPosition=new THREE.Vector3();aircraft.userData.targetYaw=0;sim.scene.add(aircraft);sim.remotePilots.set(peer.id,aircraft)}
+  aircraft.userData.targetPosition.set((Number(pose.x)||0)-(Number(flight?.worldX)||0),Number(pose.y)||2,(Number(pose.z)||0)-(Number(flight?.worldZ)||0)+6);
+  aircraft.userData.targetYaw=Math.PI+(Number(pose.heading)||0)*Math.PI/180*.1;
+  aircraft.position.lerp(aircraft.userData.targetPosition,blend);
+  const yaw=aircraft.rotation.y,target=aircraft.userData.targetYaw;
+  const delta=Math.atan2(Math.sin(target-yaw),Math.cos(target-yaw));
+  aircraft.rotation.y=yaw+delta*blend;aircraft.rotation.z=0;
+  aircraft.userData.nameLabel.visible=flight?.cameraMode!=="cockpit";
+ }
+ for(const [id,aircraft] of sim.remotePilots){
+  if(!active.has(id)){sim.scene.remove(aircraft);aircraft.traverse?.(node=>{node.geometry?.dispose?.();if(node.material){for(const value of Object.values(node.material))value?.isTexture&&value.dispose?.();node.material.dispose?.()}});sim.remotePilots.delete(id)}
+ }
+}
+
 function runFlightLoop(){cancelAnimationFrame(simRAF);if(!sim?.setFrameCallback)return;const advancePhysics=createFrameStepper(dt=>{if(flight&&!flight.paused)stepFlight(dt)},{fixedStep:1/60,maxFrameDelta:.05,maxSteps:4});sim.setFrameCallback((dt)=>{if(!flight||flight.paused)return;advancePhysics(dt);if(!flight||!sim)return;const groundTravel=flight.speed*dt*.012;
  if(groundTravel>0){
   if(sim.runwayGroup){sim.runwayGroup.position.z+=groundTravel;if(sim.runwayGroup.position.z>85)sim.runwayGroup.position.z-=170}
@@ -449,26 +572,42 @@ function runFlightLoop(){cancelAnimationFrame(simRAF);if(!sim?.setFrameCallback)
   if(sim.naturalBackdrop){sim.naturalBackdrop.position.z+=groundTravel*.35;if(sim.naturalBackdrop.position.z>140)sim.naturalBackdrop.position.z-=360}
  }
  if(sim.route&&flight.mode==="route"){for(const gate of sim.route.markers){if(gate.visible){gate.position.z+=flight.speed*dt*.035;if(gate.position.z>7){gate.visible=false;sim.route.passed++;flight.score+=150;toast("Navigation gate "+sim.route.passed+"/3 passed · +150 score")}}}sim.route.destination.position.z+=flight.speed*dt*.035}
- if(flight.mode==="airstrike"&&(keys[" "]||held.practiceGun)&&flight.time>=(flight.nextGunAt||0)){fireTrainingAmmo("gun");flight.nextGunAt=flight.time+.14}updateTrainingVisuals(dt);updateEngineEffects();updateFlightCamera(dt);renderTelemetry();});}
+ if(flight.mode==="airstrike"&&(keys[" "]||held.practiceGun)&&flight.time>=(flight.nextGunAt||0)){fireTrainingAmmo("gun");flight.nextGunAt=flight.time+.14}updateTrainingVisuals(dt);updateEngineEffects();updateFlightCamera(dt);updateRemotePilots(dt);window.__skyforgeCloudPublishPose?.({x:flight.worldX||0,y:2+(flight.alt||0)*.003,z:flight.worldZ||0,heading:flight.heading,speed:flight.speed,altitude:flight.alt,aircraftIndex:state.selected});renderTelemetry();});}
+function updateMissionTracking(f,previousHeading){
+ f.maxAltitude=Math.max(Number(f.maxAltitude)||0,Number(f.alt)||0);
+ f.maxBank=Math.max(Number(f.maxBank)||0,Math.abs(Number(f.roll)||0));
+ if(f.turnCompleted&&Math.abs(Number(f.roll)||0)<12&&Math.abs(Number(f.pitch)||0)<8)f.pitchRecovered=true;
+ const signedDelta=((Number(f.heading)-Number(previousHeading)+540)%360)-180;
+ if(Math.abs(Number(f.roll)||0)>12&&Math.abs(signedDelta)>.01){
+  const direction=Math.sign(signedDelta);
+  if(!f.turnDirection||direction!==f.turnDirection){f.turnDirection=direction;f.turnProgress=0}
+  else f.turnProgress=(Number(f.turnProgress)||0)+Math.abs(signedDelta);
+  if(f.turnProgress>=330)f.turnCompleted=true;
+ }
+ if(f.missionWaypoint){const wpDistance=Math.hypot(Number(f.missionWaypoint.x)-Number(f.worldX),Number(f.missionWaypoint.z)-Number(f.worldZ));f.waypointDistanceM=wpDistance*20;if(wpDistance<18&&f.alt>=250&&f.alt<=3500)f.navigationReached=true;}
+ if(localStorage.getItem("skyforge-active-mission")==="emergency"&&f.hasTakenOff&&f.alt>80&&!f.emergencyTriggered){
+  f.engine=false;f.throttle=0;f.emergencyTriggered=true;toast("SIMULATED ENGINE FAILURE · DECLARE MAYDAY TO TRAINING ATC");
+ }
+}
 function stepFlight(dt){
  const f=flight;if(!f.engine)f.throttle=Math.max(0,f.throttle-dt*.12);
  const k=held, key=(name)=>!!keys[name];
  // Screen Y grows downward: pulling the stick toward the pilot (positive Y) commands nose-up.
- const pitchInput=(k.pitchUp||key("w")||key("arrowup")?1:0)-(k.pitchDown||key("s")||key("arrowdown")?1:0)+joystick.y;
+ const pitchInput=pitchCommand({pullBack:!!(k.pitchUp||key("w")||key("arrowup")),pushForward:!!(k.pitchDown||key("s")||key("arrowdown")),joystickY:joystick.y});
  const rollInput=(k.rollRight||key("d")||key("arrowright")?1:0)-(k.rollLeft||key("a")||key("arrowleft")?1:0)+joystick.x;
  const yawInput=(k.yawRight||key("e")?1:0)-(k.yawLeft||key("q")?1:0);
  if(!f.autopilot){if(f.physicsMode!=="advanced"){f.pitch=THREE.MathUtils.clamp(f.pitch+pitchInput*dt*32,-35,35);f.roll=THREE.MathUtils.clamp(f.roll+rollInput*dt*55,-65,65)}f.yaw+=yawInput*dt*25}
  else{f.pitch*=.97;f.roll*=.97}
  if(sim?.jet)updateGearVisuals(sim.jet,f);
- if(f.physicsMode==="advanced"){if(key("shift"))f.throttle=Math.min(1,f.throttle+dt*.3);if(key("control"))f.throttle=Math.max(0,f.throttle-dt*.3);stepAdvancedFlight(f,dt,{pitchInput:f.autopilot?0:pitchInput,rollInput:f.autopilot?0:rollInput,yawInput:f.autopilot?0:yawInput,sim});if(updateGroundState(dt))return;return}
+ if(f.physicsMode==="advanced"){if(key("shift"))f.throttle=Math.min(1,f.throttle+dt*.3);if(key("control"))f.throttle=Math.max(0,f.throttle-dt*.3);const previousHeading=f.heading;stepAdvancedFlight(f,dt,{pitchInput:f.autopilot?0:pitchInput,rollInput:f.autopilot?0:rollInput,yawInput:f.autopilot?0:yawInput,sim,takeoffAllowed:!!window.__skyforgeATCState?.takeoffClearance});updateMissionTracking(f,previousHeading);{const h=f.heading*Math.PI/180,ds=(f.speed/3.6)*dt*.05;f.worldX=(f.worldX||0)+Math.sin(h)*ds;f.worldZ=(f.worldZ||0)+Math.cos(h)*ds}updateRemotePilots(dt);if(updateGroundState(dt))return;return}
  if(key("shift"))f.throttle=Math.min(1,f.throttle+dt*.3);if(key("control"))f.throttle=Math.max(0,f.throttle-dt*.3);
- const speedTarget=f.engine?f.throttle*760:0;const drag=f.airbrake?.8:1;f.speed+=(speedTarget*drag-f.speed)*dt*.22;if(f.brake&&f.alt<3)f.speed=Math.max(0,f.speed-dt*95);
+ const brakingOnGround=f.brake&&f.alt<3;if(brakingOnGround){f.throttle=0;f.speed=Math.max(0,f.speed-dt*groundBrakingRate(f.speed,{wheelBrake:true,airbrake:!!f.airbrake}))}else{const aircraftTopSpeed=(Number(f.aircraftProfile?.cruiseKmh)||650)*1.18;const speedTarget=f.engine?f.throttle*aircraftTopSpeed:0;f.speed+=(speedTarget-f.speed)*dt*.22;if(f.airbrake&&f.alt<3)f.speed=Math.max(0,f.speed-dt*groundBrakingRate(f.speed,{airbrake:true}))}
  const lift=Math.max(0,(f.speed-110)/300)*Math.max(.15,Math.cos(f.pitch*Math.PI/180));
- if(f.alt<=.01){if(f.speed<205||f.pitch<4)f.vertical=0;else f.vertical=Math.max(0,(f.speed-205)*.045+(f.pitch-3)*.12)}
+ if(f.alt<=.01){const rotateSpeed=(Number(f.aircraftProfile?.stallKmh)||175)*1.12;if(f.speed<rotateSpeed||f.pitch<4||!f.gear||!window.__skyforgeATCState?.takeoffClearance)f.vertical=0;else f.vertical=Math.max(0,(f.speed-rotateSpeed)*.045+(f.pitch-3)*.12)}
  else f.vertical=(f.pitch/35)*Math.max(0,f.speed/90)*1.7+(lift-.7)*2.0;
  if(f.speed<110&&f.alt>.01)f.vertical=Math.min(f.vertical,-2.5);
  f.alt=Math.max(0,f.alt+f.vertical*dt*5);if(f.alt>15)f.hasTakenOff=true;if(f.hasTakenOff&&f.alt<5)f.phase="LANDING";else if(f.hasTakenOff)f.phase="AIRBORNE";
- f.heading=(f.heading+f.roll*dt*.38+f.yaw*dt+360)%360;
+ const previousHeading=f.heading;f.heading=(f.heading+f.roll*dt*.38+f.yaw*dt+360)%360;updateMissionTracking(f,previousHeading);{const h=f.heading*Math.PI/180,ds=(f.speed/3.6)*dt*.05;f.worldX=(f.worldX||0)+Math.sin(h)*ds;f.worldZ=(f.worldZ||0)+Math.cos(h)*ds}
  f.fuel=Math.max(0,f.fuel-dt*(.012+f.throttle*.045));
  f.time+=dt;f.score+=dt*(f.speed>170?1:0);
  
@@ -478,10 +617,12 @@ function stepFlight(dt){
  if(updateGroundState(dt))return;
 }
 function updateGroundState(dt){
- const f=flight;if(!f)return true;updateLateralPosition(f,dt);if(sim?.jet)sim.jet.position.x=f.lateralOffset||0;
- const contact=classifyGroundContact(f);
+ const f=flight;if(!f)return true;const runwayHeading={tezu:90,highland:40,coast:180,desert:130,carrier:90}[localStorage.getItem("skyforge-selected-airport")||"tezu"]||90;updateLateralPosition(f,dt,runwayHeading);if(sim?.jet)sim.jet.position.x=f.lateralOffset||0;
+ const airportId=localStorage.getItem("skyforge-selected-airport")||"tezu";const contact=classifyGroundContact(f,{runwayHalfWidth:airportId==="carrier"?14:6.5});
  if(contact==="gear-up"){crashFlight("LANDING GEAR RETRACTED AT TOUCHDOWN");return true}
  if(contact==="off-runway"){crashFlight("AIRCRAFT TOUCHED DOWN OUTSIDE THE RUNWAY");return true}
+ if(contact==="runway"&&!window.__skyforgeATCState?.landingClearance){crashFlight("UNAUTHORIZED LANDING — ATC LANDING CLEARANCE REQUIRED");return true}
+ if(contact==="runway"&&!f.touchdown){f.touchdown={validRunway:true,speed:f.speed,heading:f.heading,vertical:f.vertical,gear:f.gear,lateralOffset:Math.abs(f.lateralOffset||0)};}
  if(contact==="runway"&&f.speed<85&&f.time>12){finishFlight();return true}
  return false;
 }
@@ -489,11 +630,11 @@ function crashFlight(reason){
  if(!flight||flight.crashed)return;const f=flight;f.crashed=true;f.paused=true;cancelAnimationFrame(simRAF);const mode=f.mode;disposeScenes();flight=null;keys={};held={};joystick={x:0,y:0};
  screen('<div class="screen" style="text-align:center;padding-top:8vh"><div class="eyebrow" style="justify-content:center;color:var(--red)">FLIGHT SAFETY SYSTEM / CRASH REPORT</div><div style="font-size:76px;color:var(--red);margin:18px">⚠</div><h2>AIRCRAFT <em>CRASHED.</em></h2><p class="muted" style="max-width:620px;margin:18px auto">'+reason+'. The sortie was terminated. No flight-completion reward has been issued.</p><div class="grid three-col" style="max-width:700px;margin:24px auto"><div class="panel"><div class="panel-title">AIRSPEED AT IMPACT</div><h3>'+Math.round(f.speed)+' KM/H</h3></div><div class="panel"><div class="panel-title">LANDING GEAR</div><h3>'+(f.gear?"DOWN":"UP")+'</h3></div><div class="panel"><div class="panel-title">RUNWAY OFFSET</div><h3>'+Math.abs(f.lateralOffset||0).toFixed(1)+' M</h3></div></div><div class="btn-row" style="justify-content:center">'+button("RETRY SORTIE","fly:"+mode,"btn")+' '+button("RETURN TO HANGAR","home","btn ghost")+'</div></div>');
 }
-function renderTelemetry(){const f=flight;if(!f)return;const set=(id,v)=>{const e=$("#"+id);if(e)e.textContent=v};set("combatScore",Math.round(f.score).toLocaleString());set("combatTargets",f.targets+"/5");const units=state.settings.units;const alt=units==="imperial"?Math.round((f.alt+350)*3.28084):Math.round(f.alt+350);const agl=units==="imperial"?Math.round(f.alt*3.28084):Math.round(f.alt);const speed=units==="imperial"?Math.round(f.speed*.539957):Math.round(f.speed);set("hudAlt",alt.toLocaleString());set("hudAgl",agl.toLocaleString());set("hudSpeed",speed);set("hudHeading",String(Math.round(f.heading)).padStart(3,"0"));set("hudMach",(f.physicsMode==="advanced"?(f.mach||0):(f.speed/1225)).toFixed(2));set("hudVS",f.vertical.toFixed(1));set("gForce",(f.physicsMode==="advanced"?(f.gForce||1):(1+Math.abs(f.pitch)*.012)).toFixed(1)+" G");set("aoa",Math.round(f.physicsMode==="advanced"?(f.aoa||0):(f.pitch+f.trim))+"°");set("rpm",Math.round(f.throttle*10000));set("fuel",Math.round(f.fuel)+"%");set("gearState",(f.gear?"DOWN":"UP")+" / "+f.flaps);set("status",!f.engine?"OFF":f.speed<100?"TAXI":"AIRBORNE");set("throttleText",Math.round(f.throttle*100)+"%");set("hudThrottle",Math.round(f.throttle*100));set("pitchVal",Math.round(f.pitch)+"°");set("rollVal",Math.round(f.roll)+"°");const windLabel=$(".instrument-row .mini-instrument:nth-child(3) b");if(windLabel)windLabel.textContent=f.physicsMode==="advanced"?(f.weather.toUpperCase()+" "+Math.round(f.windSpeed||0)+" M/S"):"CALM";const banner=$("#missionBanner");if(banner){if(f.mode==="routine")banner.textContent=!f.hasTakenOff?"TAKE-OFF / INCREASE THROTTLE, BUILD SPEED AND CLIMB":f.phase==="LANDING"?"LANDING / ALIGN WITH RUNWAY, LOWER SPEED AND STOP":"ROUTE / FLY THE CIRCUIT AND RETURN TO BASE";if(f.mode==="night")banner.textContent=!f.hasTakenOff?"NIGHT OPS / TAXI AND TAKE OFF USING RUNWAY LIGHTS":f.phase==="LANDING"?"NIGHT OPS / ALIGN WITH ILLUMINATED RUNWAY AND LAND":"NIGHT OPS / FOLLOW INSTRUMENTS AND RUNWAY LIGHTS";if(f.mode==="airstrike")banner.textContent=!f.hasTakenOff?"ARCADE TRAINING / TAKE OFF TO BEGIN":f.targets<5?"ARCADE TRAINING / TAGGED DRONES "+f.targets+"/5 · THEN RETURN TO BASE":"TARGETS COMPLETE / RETURN TO BASE AND LAND";if(f.mode==="route")banner.textContent=!f.hasTakenOff?"ROUTE DEPARTURE / TAKE OFF AND FOLLOW THE LIGHTED GATES":f.phase==="LANDING"?"DESTINATION AIRPORT / LINE UP AND LAND":"NAVIGATION ROUTE / GATES "+(sim?.route?.passed||0)+"/3 · CONTINUE TO DESTINATION"}}
+function renderTelemetry(){const f=flight;if(!f)return;if(window.__skyforgeATCState)window.__skyforgeATCState.airborne=f.alt>15;const set=(id,v)=>{const e=$("#"+id);if(e)e.textContent=v};set("combatScore",Math.round(f.score).toLocaleString());set("combatTargets",f.targets+"/5");const units=state.settings.units;const altitudeM=f.alt+(flight.airportElevationM||0);const alt=units==="imperial"?Math.round(altitudeM*3.28084):Math.round(altitudeM);const agl=units==="imperial"?Math.round(f.alt*3.28084):Math.round(f.alt);const speed=units==="imperial"?Math.round(f.speed*.539957):Math.round(f.speed);set("hudAlt",alt.toLocaleString());set("hudAgl",agl.toLocaleString());set("hudSpeed",speed);set("hudHeading",String(Math.round(f.heading)).padStart(3,"0"));set("hudMach",(f.physicsMode==="advanced"?(f.mach||0):(f.speed/1225)).toFixed(2));set("hudVS",f.vertical.toFixed(1));set("gForce",(f.physicsMode==="advanced"?(f.gForce||1):(1+Math.abs(f.pitch)*.012)).toFixed(1)+" G");set("aoa",Math.round(f.physicsMode==="advanced"?(f.aoa||0):(f.pitch+f.trim))+"°");set("rpm",Math.round(f.throttle*10000));set("fuel",Math.round(f.fuel)+"%");set("gearState",(f.gear?"DOWN":"UP")+" / "+f.flaps);set("status",!f.engine?"OFF":f.speed<100?"TAXI":"AIRBORNE");set("throttleText",Math.round(f.throttle*100)+"%");set("hudThrottle",Math.round(f.throttle*100));set("pitchVal",Math.round(f.pitch)+"°");set("rollVal",Math.round(f.roll)+"°");const windLabel=$(".instrument-row .mini-instrument:nth-child(3) b");if(windLabel)windLabel.textContent=f.physicsMode==="advanced"?(f.weather.toUpperCase()+" "+Math.round(f.windSpeed||0)+" M/S"):"CALM";const banner=$("#missionBanner");if(banner){if(f.mode==="routine")banner.textContent=!f.hasTakenOff?"TAKE-OFF / INCREASE THROTTLE, BUILD SPEED AND CLIMB":f.phase==="LANDING"?"LANDING / ALIGN WITH RUNWAY, LOWER SPEED AND STOP":"ROUTE / FLY THE CIRCUIT AND RETURN TO BASE";if(f.mode==="night")banner.textContent=!f.hasTakenOff?"NIGHT OPS / TAXI AND TAKE OFF USING RUNWAY LIGHTS":f.phase==="LANDING"?"NIGHT OPS / ALIGN WITH ILLUMINATED RUNWAY AND LAND":"NIGHT OPS / FOLLOW INSTRUMENTS AND RUNWAY LIGHTS";if(f.mode==="airstrike")banner.textContent=!f.hasTakenOff?"ARCADE TRAINING / TAKE OFF TO BEGIN":f.targets<5?"ARCADE TRAINING / TAGGED DRONES "+f.targets+"/5 · THEN RETURN TO BASE":"TARGETS COMPLETE / RETURN TO BASE AND LAND";if(f.mode==="route")banner.textContent=!f.hasTakenOff?"ROUTE DEPARTURE / TAKE OFF AND FOLLOW THE LIGHTED GATES":f.phase==="LANDING"?"DESTINATION AIRPORT / LINE UP AND LAND":"NAVIGATION ROUTE / GATES "+(sim?.route?.passed||0)+"/3 · CONTINUE TO DESTINATION"}}
 function pauseFlight(){if(!flight)return;flight.paused=!flight.paused;if(flight.paused){const el=document.createElement("div");el.id="pauseModal";el.className="modal-backdrop";el.innerHTML='<div class="modal"><div class="eyebrow">SORTIE SUSPENDED</div><h2>FLIGHT <em>PAUSED.</em></h2><p>Your current local flight state is held while paused.</p><div class="btn-row">'+button("RESUME FLIGHT","resume","btn")+' '+button("END SORTIE","exitFlight","btn ghost")+'</div></div>';document.body.appendChild(el)}else $("#pauseModal")?.remove()}
-function finishFlight(){if(!flight||flight.landed)return;flight.landed=true;flight.paused=true;cancelAnimationFrame(simRAF);const f=flight,objectiveLabel=f.mode==="route"?"NAV GATES PASSED":"DRONES TAGGED",objectiveValue=f.mode==="route"?(sim?.route?.passed||0)+"/3":f.targets+"/5";const landingBonus=f.gear?350:0,modeBonus=f.mode==="airstrike"?f.targets*250:0;const score=Math.round(f.score+landingBonus+modeBonus+(f.alt<15?300:0));const rating=score>1800?"A":score>900?"B":score>400?"C":"D";state.completedFlights++;state.bestScore=Math.max(state.bestScore,score);addReward(Math.max(100,Math.round(score/5)),Math.max(30,Math.round(score/12)));disposeScenes();flight=null;screen('<div class="screen" style="text-align:center;padding-top:7vh"><div class="eyebrow" style="justify-content:center">SORTIE REPORT / FLIGHT COMPLETE</div><div style="font:110px Barlow Condensed;color:var(--gold);margin:10px">'+rating+'</div><h2>MISSION <em>COMPLETE.</em></h2><p class="muted">Your flight has been recorded in your local pilot log.</p><div class="grid three-col" style="max-width:700px;margin:25px auto"><div class="panel"><div class="panel-title">FLIGHT SCORE</div><h3>'+score+'</h3></div><div class="panel"><div class="panel-title">'+objectiveLabel+'</div><h3>'+objectiveValue+'</h3></div><div class="panel"><div class="panel-title">REWARD</div><h3 style="color:var(--gold)">+'+Math.max(100,Math.round(score/5))+' CR</h3></div></div><p class="muted">Landing gear '+(f.gear?"down":"up")+' · Fuel remaining '+Math.round(f.fuel)+'%</p>'+button("RETURN TO HANGAR","home","btn")+'</div>')}
+function finishFlight(){if(!flight||flight.landed)return;flight.landed=true;flight.paused=true;cancelAnimationFrame(simRAF);const f=flight,objectiveLabel=f.mode==="route"?"NAV GATES PASSED":"DRONES TAGGED",objectiveValue=f.mode==="route"?(sim?.route?.passed||0)+"/3":f.targets+"/5";const missionId=localStorage.getItem("skyforge-active-mission"),mission=MISSIONS.find(m=>m.id===missionId),missionResult=mission?assessMission(missionId,{...f,atc:window.__skyforgeATCState||{}}):null,missionBonus=missionResult?.complete?1000:0;const missionChecklist=mission?mission.objectives.map((label,i)=>'<li>'+(missionResult?.objectives?.[i]?.complete?'✓ ':'○ ')+label+'</li>').join(''):'';const landingBonus=f.gear?350:0,modeBonus=f.mode==="airstrike"?f.targets*250:0;const score=Math.round(f.score+landingBonus+modeBonus+(f.alt<15?300:0)+missionBonus);const rating=score>1800?"A":score>900?"B":score>400?"C":"D";state.completedFlights++;state.bestScore=Math.max(state.bestScore,score);localStorage.removeItem("skyforge-active-mission");addReward(Math.max(100,Math.round(score/5)),Math.max(30,Math.round(score/12)));disposeScenes();flight=null;screen('<div class="screen" style="text-align:center;padding-top:7vh"><div class="eyebrow" style="justify-content:center">SORTIE REPORT / FLIGHT COMPLETE</div><div style="font:110px Barlow Condensed;color:var(--gold);margin:10px">'+rating+'</div><h2>MISSION <em>COMPLETE.</em></h2><p class="muted">Your flight has been recorded in your local pilot log.</p>'+(mission?'<section class="panel" style="max-width:650px;margin:18px auto;text-align:left"><div class="panel-title">SPECIAL SCENARIO / '+mission.title.toUpperCase()+'</div><h3>'+(missionResult?.complete?'OBJECTIVES COMPLETED · +1,000 BONUS':'SORTIE RECORDED · OBJECTIVES NOT ALL MET')+'</h3><p class="muted">'+missionChecklist+'</ol></p></section>':'')+'<div class="grid three-col" style="max-width:700px;margin:25px auto"><div class="panel"><div class="panel-title">FLIGHT SCORE</div><h3>'+score+'</h3></div><div class="panel"><div class="panel-title">'+objectiveLabel+'</div><h3>'+objectiveValue+'</h3></div><div class="panel"><div class="panel-title">REWARD</div><h3 style="color:var(--gold)">+'+Math.max(100,Math.round(score/5))+' CR</h3></div></div><p class="muted">Landing gear '+(f.gear?"down":"up")+' · Fuel remaining '+Math.round(f.fuel)+'%</p>'+button("RETURN TO HANGAR","home","btn")+'</div>')}
 function exitFlight(){cancelAnimationFrame(simRAF);disposeScenes();flight=null;$("#pauseModal")?.remove();missions()}
-function actions(action){if(action.startsWith("fly:")){flightStart(action.split(":")[1]);return}if(action.startsWith("buyJet:")){const i=Number(action.split(":")[1]),a=aircraft[i];if(state.credits<a[2]){toast("Not enough credits. Complete lessons and flights to earn more.");return}state.credits-=a[2];state.owned.push(i);state.selected=i;save();toast(a[0]+" "+a[1]+" unlocked.");shop();return}if(action.startsWith("selectJet:")){state.selected=Number(action.split(":")[1]);save();shop();return}switch(action){case"begin":if(state.qualified)home();else academy();break;case"home":home();break;case"academy":academy();break;case"shop":shop();break;case"missions":missions();break;case"reward":reward();break;case"records":records();break;case"submitQuiz":submitQuiz();break;case"pause":pauseFlight();break;case"resume":flight.paused=false;$("#pauseModal")?.remove();break;case"exitFlight":exitFlight();break;case"saveSettings":state.settings.graphics=$("#graphics").value;state.settings.units=$("#units").value;aircraftTemplatePromise=null;save();$("#settingsModal")?.remove();toast("Settings saved.");break;case"closeModal":$("#settingsModal")?.remove();break;case"deleteAccount":if(confirm("Permanently delete this SKYFORGE pilot account and all local progress on this browser? This cannot be undone.")){Promise.resolve(window.__skyforgeDeleteAccount?.()).catch(e=>console.warn("Cloud account cleanup:",e)).finally(()=>{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith("skyforge-"))localStorage.removeItem(k)}state=defaultState();$("#settingsModal")?.remove();landing();updateTop();toast("Local pilot account and progress deleted.")})}break;case"reset":if(confirm("Delete all SKYFORGE progress saved in this browser?")){localStorage.removeItem(STORE);state=defaultState();$("#settingsModal")?.remove();landing();updateTop()}break}}
+function actions(action){if(action.startsWith("fly:")){const mode=action.split(":")[1];if(window.__skyforgeATCStartSortie)window.__skyforgeATCStartSortie(mode,flightStart);else flightStart(mode);return}if(action.startsWith("buyJet:")){const i=Number(action.split(":")[1]),a=aircraft[i];if(state.credits<a[2]){toast("Not enough credits. Complete lessons and flights to earn more.");return}state.credits-=a[2];state.owned.push(i);state.selected=i;save();toast(a[0]+" "+a[1]+" unlocked.");shop();return}if(action.startsWith("selectJet:")){state.selected=Number(action.split(":")[1]);save();shop();return}switch(action){case"begin":if(state.qualified)home();else academy();break;case"home":home();break;case"academy":academy();break;case"shop":shop();break;case"missions":missions();break;case"reward":reward();break;case"records":records();break;case"submitQuiz":submitQuiz();break;case"pause":pauseFlight();break;case"resume":flight.paused=false;$("#pauseModal")?.remove();break;case"exitFlight":exitFlight();break;case"saveSettings":state.settings.graphics=$("#graphics").value;state.settings.units=$("#units").value;aircraftTemplatePromise=null;save();$("#settingsModal")?.remove();toast("Settings saved.");break;case"closeModal":$("#settingsModal")?.remove();break;case"deleteAccount":if(confirm("Permanently delete this SKYFORGE pilot account and all local progress on this browser? This cannot be undone.")){Promise.resolve(window.__skyforgeDeleteAccount?.()).catch(e=>console.warn("Cloud account cleanup:",e)).finally(()=>{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith("skyforge-"))localStorage.removeItem(k)}state=defaultState();$("#settingsModal")?.remove();landing();updateTop();toast("Local pilot account and progress deleted.")})}break;case"reset":if(confirm("Delete all SKYFORGE progress saved in this browser?")){localStorage.removeItem(STORE);state=defaultState();$("#settingsModal")?.remove();landing();updateTop()}break}}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-action]");if(b)actions(b.dataset.action)});
 $("#brandHome").onclick=e=>{e.preventDefault();home()};
 $("#settingsOpen").onclick=settings;

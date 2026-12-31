@@ -1,0 +1,25 @@
+.sf-atc-modal{position:fixed;inset:0;z-index:180;background:rgba(1,7,13,.94);display:grid;place-items:center;padding:14px;backdrop-filter:blur(8px)}
+.sf-atc-dialog{width:min(680px,100%);max-height:92vh;overflow:auto;background:linear-gradient(145deg,#132b43,#081725);border:1px solid #5bdeeb;padding:clamp(18px,4vw,32px);box-shadow:0 24px 90px #000}
+.sf-atc-kicker,.sf-atc-head small{color:#5bdeeb;font-size:9px;letter-spacing:1.8px;font-weight:800}
+.sf-atc-dialog h2{font:800 clamp(34px,7vw,54px) "Barlow Condensed",sans-serif;color:#edf7ff;margin:8px 0}
+.sf-atc-dialog h2 em{font-style:normal;color:#5bdeeb}
+.sf-atc-dialog p{color:#a9bdce;font-size:11px;line-height:1.7}
+.sf-atc-messages{display:grid;gap:8px;max-height:230px;min-height:120px;overflow:auto;padding:10px;background:#06121f;border:1px solid #29465d;margin:12px 0}
+.sf-atc-message{display:grid;gap:3px;padding:8px 10px;border-left:3px solid #5bdeeb;background:#10243a;color:#dcebf5;font-size:11px;line-height:1.55}
+.sf-atc-message b{font-size:8px;letter-spacing:1.2px;color:#5bdeeb}
+.sf-atc-message.pilot{border-left-color:#ffc16e}.sf-atc-message.pilot b{color:#ffc16e}
+.sf-atc-hint{color:#8ea9bc!important;font-size:9px!important}
+.sf-atc-form{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:7px}
+.sf-atc-form input{min-width:0;background:#06121f;color:#f2f8fc;border:1px solid #34536b;padding:12px;font-size:11px}
+.sf-atc-form button{background:#5bdeeb;color:#061522;border:1px solid #5bdeeb;padding:10px 12px;font-size:8px;font-weight:900;letter-spacing:.7px;cursor:pointer}
+.sf-atc-form .sf-atc-mic{background:#102a40;color:#c9f8ff}
+.sf-atc-foot{margin-top:14px;color:#7792a8;font-size:8px;letter-spacing:1.3px}
+.sf-atc-panel{background:linear-gradient(145deg,#10243a,#081725);border:1px solid #3b617b;padding:11px;display:grid;gap:7px;min-width:0}
+.sf-atc-head{display:flex;justify-content:space-between;gap:8px;align-items:center}.sf-atc-head div{display:grid;gap:4px}.sf-atc-head b{font:700 19px "Barlow Condensed",sans-serif;color:#edf7ff}.sf-atc-live{font-size:8px;color:#75e0a4;white-space:nowrap}
+.sf-atc-status{font-size:8px;line-height:1.5;color:#ffc16e;letter-spacing:.4px}
+.sf-atc-panel .sf-atc-messages{min-height:100px;max-height:190px;margin:0}
+.sf-atc-panel .sf-atc-form{grid-template-columns:minmax(0,1fr) auto;gap:5px}
+.sf-atc-panel .sf-atc-form input{grid-column:1/-1;width:100%;box-sizing:border-box;padding:9px}
+.sf-atc-panel .sf-atc-form button{padding:9px 7px}
+.sf-atc-panel .sf-atc-hint{margin:0}
+@media(max-width:560px){.sf-atc-form{grid-template-columns:1fr 1fr}.sf-atc-form input{grid-column:1/-1}.sf-atc-form button{min-height:40px}.sf-atc-dialog{padding:16px}.sf-atc-panel{padding:9px}}

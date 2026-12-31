@@ -44,3 +44,22 @@ test("rain adds aerodynamic drag compared with calm air",()=>{
  stepAdvancedFlight(calm,.01);stepAdvancedFlight(rain,.01);
  assert.ok(rain.dragN>calm.dragN);
 });
+
+test("aircraft profiles change acceleration and expose stall warning",()=>{
+ const base={alt:0,speed:240,heading:90,pitch:2,roll:0,throttle:1,engine:true,gear:true,flaps:1,brake:false,fuel:100,time:0,score:0,weather:"calm",flightPathAngle:0,trim:0};
+ const light={...base,aircraftProfile:{massKg:5200,wingAreaM2:22,thrustN:42000,stallKmh:150}};
+ const heavy={...base,aircraftProfile:{massKg:14800,wingAreaM2:42,thrustN:128000,stallKmh:220}};
+ stepAdvancedFlight(light,.1);stepAdvancedFlight(heavy,.1);
+ assert.notEqual(light.speed,heavy.speed);
+ const slow={...base,speed:80,throttle:.2,aircraftProfile:{massKg:9000,wingAreaM2:28,thrustN:76000,stallKmh:190}};
+ stepAdvancedFlight(slow,.1);
+ assert.equal(slow.stallWarning,true);
+ assert.equal(slow.stalled,true);
+});
+
+test("advanced takeoff requires ATC clearance, gear down, rotation attitude and profile speed",()=>{
+ const base={alt:0,speed:300,heading:90,pitch:8,roll:0,throttle:1,engine:true,gear:true,flaps:1,brake:false,fuel:100,time:0,score:0,weather:"calm",flightPathAngle:0,trim:0,aircraftProfile:{massKg:5200,wingAreaM2:22,thrustN:42000,stallKmh:150}};
+ const denied={...base};stepAdvancedFlight(denied,1/60,{takeoffAllowed:false});assert.equal(denied.takeoffReady,false);assert.equal(denied.alt,0);
+ const gearUp={...base,gear:false};stepAdvancedFlight(gearUp,1/60,{takeoffAllowed:true});assert.equal(gearUp.takeoffReady,false);
+ const cleared={...base};stepAdvancedFlight(cleared,1/60,{takeoffAllowed:true});assert.equal(cleared.takeoffReady,true);
+});

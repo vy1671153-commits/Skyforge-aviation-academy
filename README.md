@@ -9,15 +9,16 @@ SKYFORGE is a mobile-first educational aviation academy and fictional 3D flight-
 - Pilot profile, XP, ranks, flight records and credits.
 - Eight fictional aircraft in an unlockable hangar shop.
 - Daily reward claim with a one-per-local-calendar-day check in browser storage.
-- Three mission choices: routine flight, fictional arcade airstrike challenge, and night flying.
-- Three.js 3D flight scene, runway, runway lights, simple aircraft motion and five fictional training-drone targets.
-- Flight-deck telemetry: altitude, AGL, airspeed, Mach, heading, vertical speed, G indication, angle of attack, RPM, fuel, gear and flaps.
+- Core sortie modes: routine flight, fictional arcade airstrike, night flying and airport route; four additional scenarios cover emergency landing, mountain flying, aerobatics and carrier landing.
+- Three.js airport-specific 3D scenes for a valley field, mountain airfield, coastal airport, desert base and fictional carrier deck, with runway alignment and terrain landmarks.
+- Flight-deck telemetry and artificial horizon, plus radar/navigation readouts, runway alignment, heading error, FPS monitoring and adaptive graphics quality.
 - Touch joystick, throttle slider, keyboard support and 20 named controls / control actions.
-- Pause, settings, low/medium/high graphics selection, metric/imperial display preference and local progress save.
+- Pause, settings, adaptive graphics quality, metric/imperial display preference and local progress save.
+- Mandatory typed or microphone-based training ATC clearances, spoken ATC responses, airport-aware runway assignments, controller handoffs and a scripted MAYDAY/emergency-landing flow.\n- Four additional mission briefings with telemetry-based objective checks.\n- Flight recorder archive with timeline playback, altitude/airspeed charts and JSON export.\n- Shared 3D global lobby with anonymous guest sign-in and synchronized remote aircraft positions when Firebase is configured.\n- Eight distinct procedural aircraft silhouettes, with a separate licensed model for the SKY-04 display aircraft.
 
 ## Important prototype boundaries
 
-This is a substantial browser-game prototype, not a certified or aerodynamically validated simulator. The current flight model is deliberately simplified for game interaction; its G indication, angle of attack, atmosphere, lift, drag and aircraft performance are illustrative approximations. The runway/terrain is a simple scene, and landing completion is detected by a basic game condition. The arcade mission uses fictional glowing training targets and does not model real-world weapons or tactics.
+This is a substantial browser-game prototype, not a certified or aerodynamically validated simulator. The flight model, G indication, angle of attack, atmosphere, lift, drag and aircraft performance are simplified game approximations. Airport geometry, terrain, aircraft variants, mission objectives and ATC are fictional training-game systems. Multiplayer aircraft positions are synchronized between clients but are not driven by an authoritative server, so latency and client-side manipulation can cause discrepancies. The arcade mission uses fictional training targets and does not model real-world weapons or tactics.
 
 The daily reward is limited using local browser storage only. It is **not** a server-controlled anti-cheat system: clearing browser data, changing devices or manipulating local storage can bypass it. A production shared account, cloud save and secure daily reward require a backend, authentication, database and server-side validation.
 
@@ -61,6 +62,11 @@ All modules must be completed before the qualification screen unlocks the hangar
 
 ## Simulation limitations
 
-The current flight model is a simplified arcade-style prototype. Its displayed angle of attack, G-load, Mach, vertical speed and other telemetry are estimates derived from simplified game variables, not validated aerodynamic calculations or certified instrument models. The simulator does not yet implement a validated six-degree-of-freedom flight-dynamics model, aircraft-specific performance tables, realistic atmosphere/wind modelling, or professional cockpit systems. Do not use it for real flight training or aircraft decisions.
+The flight model is a simplified educational game model. Displayed angle of attack, G-load, Mach, vertical speed and other telemetry are estimates, not validated aerodynamic calculations or certified instrument models. The aircraft performance profiles and procedural silhouettes are not equivalent to fully validated aircraft-specific flight-dynamics models or individually authored high-fidelity 3D assets. ATC is deterministic scripted training logic, not a live air-traffic-control service. Do not use SKYFORGE for real flight training or aircraft decisions.
 
 The 20 named control actions are represented in the flight UI (six primary directional inputs and fourteen system actions). Actual behaviour and usability still require device/browser testing before calling the game release-ready.
+
+
+## Advanced systems milestone
+
+The advanced-systems branch includes airport-aware scripted ATC, emergency call handling, local flight replay, and an optional Firebase synchronized 3D lobby. Browser/device verification and Firebase deployment are still required before release.
