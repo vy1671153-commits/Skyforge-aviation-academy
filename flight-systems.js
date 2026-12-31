@@ -22,3 +22,11 @@ export function projectileProgress(elapsed,duration){
  if(!(duration>0))return 1;
  return clamp((Number(elapsed)||0)/duration,0,1);
 }
+
+// Ground braking rate is expressed in km/h per second. Combined wheel and air brakes
+// are calibrated to bring a high-speed (760 km/h) rollout to a gradual stop in ~10 s.
+export function groundBrakingRate(speed,{wheelBrake=false,airbrake=false}={}){
+ const v=Math.max(0,Number(speed)||0);
+ if(wheelBrake)return airbrake?76:60;
+ return airbrake?Math.min(28,v*.036):0;
+}
