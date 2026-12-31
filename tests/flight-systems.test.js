@@ -59,4 +59,6 @@ test("landing safety rejects excessive sink rate, excessive speed and missing AT
  assert.equal(classifyLandingSafety({...base,vertical:-9},{landingClearance:true,maxTouchdownSpeed:260}),"hard-landing");
  assert.equal(classifyLandingSafety({...base,speed:280},{landingClearance:true,maxTouchdownSpeed:260}),"excessive-speed");
  assert.equal(classifyLandingSafety(base,{landingClearance:false,maxTouchdownSpeed:260}),"unauthorized");
+ assert.equal(classifyLandingSafety({...base,heading:130},{landingClearance:true,maxTouchdownSpeed:260,runwayHeading:90,maxHeadingError:25}),"misaligned");
+ assert.equal(classifyLandingSafety({...base,heading:44},{landingClearance:true,maxTouchdownSpeed:260,runwayHeading:40,maxHeadingError:8}),"safe");
 });
