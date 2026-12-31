@@ -97,7 +97,7 @@ function createAnimatedLandingGear(jet){
  const rubber=new THREE.MeshStandardMaterial({color:0x10151b,metalness:.05,roughness:.92});
  const hub=new THREE.MeshStandardMaterial({color:0x687987,metalness:.78,roughness:.34});
  const paint=new THREE.MeshStandardMaterial({color:0x687d8c,metalness:.62,roughness:.4});
- const units=[];
+ const units=[],gearRoot=new THREE.Group(),parentScale=Math.max(.001,Math.abs(jet.scale?.x||1));gearRoot.name="sfAnimatedGearAssembly";gearRoot.scale.setScalar(1/parentScale);jet.add(gearRoot);
  const addUnit=(name,x,z,side,radius,width)=>{
   const pivot=new THREE.Group();pivot.name="sfAnimatedGear_"+name;pivot.position.set(x,-.13,z);
   const strut=new THREE.Mesh(new THREE.CylinderGeometry(.035,.055,.52,12),metal);strut.position.y=-.25;pivot.add(strut);
@@ -106,9 +106,9 @@ function createAnimatedLandingGear(jet){
   const tyre=new THREE.Mesh(new THREE.TorusGeometry(radius*.72,radius*.28,10,22),rubber);tyre.rotation.y=Math.PI/2;wheel.add(tyre);
   const rim=new THREE.Mesh(new THREE.CylinderGeometry(radius*.47,radius*.47,width,16),hub);rim.rotation.z=Math.PI/2;wheel.add(rim);
   const axle=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,width*1.45,10),metal);axle.rotation.z=Math.PI/2;wheel.add(axle);
-  pivot.add(wheel);jet.add(pivot);
+  pivot.add(wheel);gearRoot.add(pivot);
   const doorPivot=new THREE.Group();doorPivot.name="sfGearDoor_"+name;doorPivot.position.set(x,-.105,z);
-  const door=new THREE.Mesh(new THREE.BoxGeometry(name==="nose"?.34:.48,.035,name==="nose"?.82:.9),paint);door.position.x=side*(name==="nose"?.08:.16);doorPivot.add(door);jet.add(doorPivot);
+  const door=new THREE.Mesh(new THREE.BoxGeometry(name==="nose"?.34:.48,.035,name==="nose"?.82:.9),paint);door.position.x=side*(name==="nose"?.08:.16);doorPivot.add(door);gearRoot.add(doorPivot);
   units.push({pivot,doorPivot,side});
  };
  addUnit("left-main",-.78,-.55,-1,.19,.12);
@@ -202,6 +202,14 @@ function addAirportEnvironment(scene,night=false){
  // Airfield service vehicle and safety barriers add scale to the apron.
  const vehicleMat=mat(0xc6a54d,.55);add(new THREE.BoxGeometry(2.8,1.15,1.4),vehicleMat,-20,.2,7);for(const wx of [-21,-19])for(const wz of [6.5,7.5])add(new THREE.CylinderGeometry(.22,.22,.12,10),mat(0x1a2229),wx,.02,wz,Math.PI/2);
  for(let n=0;n<8;n++){const barrier=add(new THREE.BoxGeometry(.18,.65,.18),mat(0xf1e6d0,.6),-10+n*2,-.1,25);barrier.rotation.z=.04}
+ // Additional ATC cab framing, rooftop radar aerial and antenna mast.
+ const cabFrame=mat(0x263b4a,.42),glassEdge=mat(0xb4c9d1,.35);
+ for(const x of [-37.45,-35,-32.55])add(new THREE.BoxGeometry(.075,3.1,.09),cabFrame,x,17.4,-35.25);
+ for(const y of [16.2,18.7])add(new THREE.BoxGeometry(5.1,.075,.09),cabFrame,-35,y,-35.25);
+ add(new THREE.CylinderGeometry(.055,.075,4.4,10),mat(0x8799a4,.45),-35,23.1,-38);
+ add(new THREE.BoxGeometry(2.8,.12,.18),mat(0x8799a4,.45),-35,25.35,-38);
+ const radarDish=new THREE.Mesh(new THREE.SphereGeometry(.62,16,10,0,Math.PI*2,0,Math.PI*.48),new THREE.MeshStandardMaterial({color:0xa9b7bd,metalness:.55,roughness:.42,side:THREE.DoubleSide}));radarDish.position.set(-35,22.2,-38);radarDish.rotation.x=Math.PI;group.add(radarDish);
+ add(new THREE.BoxGeometry(12,.18,.2),mat(0xd4dce0,.5),-19,-.39,3);
  scene.add(group);return group;
 }
 function addNaturalAirportBackdrop(scene,night=false,quality="medium"){
