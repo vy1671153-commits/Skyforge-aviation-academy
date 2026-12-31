@@ -118,3 +118,15 @@ test("ATC acknowledges taxi complete using Roger while retaining hold-short requ
  const r=processATCMessage(s,"SKYFORGE 01, taxi complete, holding short runway zero niner");
  assert.match(r.reply,/Roger/i);assert.equal(s.taxiComplete,true);assert.equal(s.takeoffClearance,false);
 });
+
+test("ATC accepts concise ready-for-departure wording after taxi",()=>{
+ const s=createATCState();reachTakeoff(s);
+ const r=processATCMessage(s,"SKYFORGE 01, ready for departure");
+ assert.match(r.reply,/cleared for take-off/i);assert.equal(s.stage,"takeoff-readback");
+});
+test("ATC accepts Affirm as a start-up acknowledgement",()=>{
+ const s=createATCState();
+ processATCMessage(s,"SKYFORGE 01, request start-up clearance, codeword ORBIT");
+ processATCMessage(s,"SKYFORGE 01, start-up affirm, squawk four two seven one");
+ assert.equal(s.stage,"taxi-request");
+});
