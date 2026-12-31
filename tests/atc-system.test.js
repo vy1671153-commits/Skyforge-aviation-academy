@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createATCState, processATCMessage } from "../atc-system.js";
+import { createATCState, processATCMessage, getATCExample } from "../atc-system.js";
 function reachTakeoff(state,word="ORBIT",squawk="4271",runway="09"){
  processATCMessage(state,"SKYFORGE 01, request start-up clearance, codeword "+word);
  processATCMessage(state,"SKYFORGE 01, start-up approved, squawk "+squawk);
@@ -105,4 +105,16 @@ test("ATC accepts spoken callsign, squawk digits and runway phraseology from spe
  processATCMessage(state,"SKYFORGE zero one, request taxi to runway zero niner");
  const result=processATCMessage(state,"SKYFORGE zero one, taxi to runway zero niner via Alpha, hold short runway zero niner");
  assert.equal(result.launch,true);
+});
+
+test("radio coach provides a stage-specific start-up transmission",()=>{
+ const s=createATCState();assert.match(getATCExample(s),/request start-up clearance.*ORBIT/i);
+});
+test("radio coach suggests taxi-complete and hold-short phraseology before take-off",()=>{
+ const s=createATCState();reachTakeoff(s);assert.match(getATCExample(s),/taxi complete.*holding short runway zero niner/i);
+});
+test("ATC acknowledges taxi complete using Roger while retaining hold-short requirement",()=>{
+ const s=createATCState();reachTakeoff(s);
+ const r=processATCMessage(s,"SKYFORGE 01, taxi complete, holding short runway zero niner");
+ assert.match(r.reply,/Roger/i);assert.equal(s.taxiComplete,true);assert.equal(s.takeoffClearance,false);
 });
