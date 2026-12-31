@@ -61,5 +61,6 @@ test("advanced takeoff requires ATC clearance, gear down, rotation attitude and 
  const base={alt:0,speed:300,heading:90,pitch:8,roll:0,throttle:1,engine:true,gear:true,flaps:1,brake:false,fuel:100,time:0,score:0,weather:"calm",flightPathAngle:0,trim:0,aircraftProfile:{massKg:5200,wingAreaM2:22,thrustN:42000,stallKmh:150}};
  const denied={...base};stepAdvancedFlight(denied,1/60,{takeoffAllowed:false});assert.equal(denied.takeoffReady,false);assert.equal(denied.alt,0);
  const gearUp={...base,gear:false};stepAdvancedFlight(gearUp,1/60,{takeoffAllowed:true});assert.equal(gearUp.takeoffReady,false);
+ const flapsUp={...base,flaps:0};stepAdvancedFlight(flapsUp,1/60,{takeoffAllowed:true});assert.equal(flapsUp.takeoffReady,false);
  const cleared={...base};stepAdvancedFlight(cleared,1/60,{takeoffAllowed:true});assert.equal(cleared.takeoffReady,true);
 });
