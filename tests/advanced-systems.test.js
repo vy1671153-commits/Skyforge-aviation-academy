@@ -43,3 +43,11 @@ test("replay samples preserve aircraft track coordinates and control inputs",()=
  const sample=recordFlightSample(b,{speed:260,alt:1200,heading:95,vertical:-2,pitch:4,roll:12,throttle:.7,fuel:82,gear:true,flaps:2,gForce:1.4,worldX:35,worldZ:-80,phase:"APPROACH"},1500);
  assert.equal(sample.worldX,35);assert.equal(sample.worldZ,-80);assert.equal(sample.pitch,4);assert.equal(sample.roll,12);assert.equal(sample.phase,"APPROACH");
 });
+
+test("training airports expose distinct runway headings, terrain and 3D world locations",()=>{
+ assert.equal(AIRPORTS.length,5);
+ assert.equal(new Set(AIRPORTS.map(a=>a.runways[0].heading)).size,4);
+ assert.equal(new Set(AIRPORTS.map(a=>a.terrain)).size,5);
+ assert.equal(new Set(AIRPORTS.map(a=>a.worldX+","+a.worldZ)).size,5);
+ for(const airport of AIRPORTS){assert.ok(airport.runways[0].lengthM>250);assert.ok(airport.runways[0].widthM>20)}
+});
