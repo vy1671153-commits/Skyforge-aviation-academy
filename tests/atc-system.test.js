@@ -55,3 +55,18 @@ test("MAYDAY receives priority and can obtain emergency landing clearance",()=>{
  const readback=processATCMessage(s,"cleared to land runway 09");
  assert.equal(s.landingClearance,true);assert.match(readback.reply,/Emergency landing clearance confirmed/i);
 });
+
+test("airport-specific runway assignments are used in clearances and readbacks",()=>{
+ const s=createATCState("routine","coast");
+ assert.equal(s.runway,"18");
+ processATCMessage(s,"request start-up clearance");
+ processATCMessage(s,"start-up approved");
+ processATCMessage(s,"request taxi to runway 18");
+ const taxi=processATCMessage(s,"taxi to runway 18 via Alpha, hold short runway 18");
+ assert.equal(taxi.launch,true);
+ processATCMessage(s,"request takeoff");
+ processATCMessage(s,"cleared for takeoff runway 09");
+ assert.equal(s.takeoffClearance,false);
+ processATCMessage(s,"cleared for takeoff runway 18");
+ assert.equal(s.takeoffClearance,true);
+});
