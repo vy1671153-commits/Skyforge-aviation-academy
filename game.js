@@ -228,8 +228,10 @@ const getAircraftModelUrls=(index=state.selected)=>{
  const f15="https://www.innerscene.com/api/library/f-15-eagle-fighter-jet-e1d11142/download";
  const modern="https://mint.gg/free-3d-models/download/modern-fighter-jet.glb";
  const stealth="https://mint.gg/free-3d-models/download/stealth-fighter-jet.glb";
+ const recon="https://mint.gg/free-3d-models/download/high-altitude-reconnaissance-jet.glb";
  const tevy="https://tevy.dev/models/stealth-fighter/v1/"+(state.settings.graphics==="low"?"lod2":state.settings.graphics==="ultra"||state.settings.graphics==="high"?"lod0":"lod1")+".glb";
  if(index===3)return [f15,modern,tevy,stealth];
+ if(index===5)return [recon,modern,f15,stealth];
  if(index>=6)return [stealth,tevy,modern,f15];
  return [modern,f15,stealth,tevy];
 };
