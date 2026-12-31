@@ -1,6 +1,6 @@
 import { firebaseConfig } from "./firebase-config.js";
 const $=s=>document.querySelector(s);
-let sdk={},functionsSdk=null,app,auth,db,user=null,globalUnsub=null,boardUnsub=null,authReady=Promise.resolve(null),heartbeat=null,joined=false;
+let sdk={},functionsSdk=null,app,auth,db,user=null,globalUnsub=null,boardUnsub=null,authReady=Promise.resolve(null),heartbeat=null,joined=false,lastPosePublish=0;
 let cloudProfile={name:"Pilot",rank:"CADET PILOT"};
 const esc=s=>String(s??"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const ready=()=>firebaseConfig.apiKey&&!firebaseConfig.apiKey.startsWith("PASTE_")&&firebaseConfig.projectId!=="YOUR_PROJECT_ID"&&firebaseConfig.appId!=="YOUR_FIREBASE_WEB_APP_ID";
@@ -54,7 +54,7 @@ window.__skyforgeDeleteAccount=async()=>{
 };
 window.__skyforgeCloudProfile=async p=>{cloudProfile={...cloudProfile,...p}};
 window.__skyforgeCloudPublishTelemetry=async telemetry=>{if(!ready()||!joined)return;try{await ensureGuest();await publishPresence({telemetry})}catch(e){setStatus("Telemetry sync error: "+e.message)}};
-window.__skyforgeCloudPublishPose=async pose=>{if(!ready()||!joined)return;try{await ensureGuest();const clean={x:Number(pose.x)||0,y:Number(pose.y)||0,z:Number(pose.z)||0,heading:Number(pose.heading)||0,speed:Number(pose.speed)||0,altitude:Number(pose.altitude)||0,updatedAt:Date.now()};await publishPresence({pose:clean})}catch(e){setStatus("3D position sync error: "+e.message)}};
+window.__skyforgeCloudPublishPose=async pose=>{if(!ready()||!joined)return;const now=Date.now();if(now-lastPosePublish<900)return;lastPosePublish=now;try{await ensureGuest();const clean={x:Number(pose.x)||0,y:Number(pose.y)||0,z:Number(pose.z)||0,heading:Number(pose.heading)||0,speed:Number(pose.speed)||0,altitude:Number(pose.altitude)||0,updatedAt:Date.now()};await publishPresence({pose:clean})}catch(e){setStatus("3D position sync error: "+e.message)}};
 window.__skyforgeCloudSubmitFlight=async payload=>{if(!ready())return;try{await ensureGuest();const id=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);await sdk.setDoc(sdk.doc(db,"flightSubmissions",user.uid,"records",id),{...payload,submittedAt:sdk.serverTimestamp()})}catch(e){setStatus("Cloud score upload failed: "+e.message)}};
 window.addEventListener("beforeunload",()=>{if(user&&joined&&db)sdk.deleteDoc(sdk.doc(db,"globalPilots",user.uid)).catch(()=>{})});
 export async function askSkyforgeTutor(messages){
