@@ -664,7 +664,7 @@ function stepFlight(dt){
  if(key("shift"))f.throttle=Math.min(1,f.throttle+dt*.3);if(key("control"))f.throttle=Math.max(0,f.throttle-dt*.3);
  const brakingOnGround=f.brake&&f.alt<3;if(brakingOnGround){f.throttle=0;f.speed=Math.max(0,f.speed-dt*groundBrakingRate(f.speed,{wheelBrake:true,airbrake:!!f.airbrake}))}else{const aircraftTopSpeed=(Number(f.aircraftProfile?.cruiseKmh)||650)*1.18;const speedTarget=f.engine?f.throttle*aircraftTopSpeed:0;f.speed+=(speedTarget-f.speed)*dt*.22;if(f.airbrake&&f.alt<3)f.speed=Math.max(0,f.speed-dt*groundBrakingRate(f.speed,{airbrake:true}))}
  const lift=Math.max(0,(f.speed-110)/300)*Math.max(.15,Math.cos(f.pitch*Math.PI/180));
- if(f.alt<=.01){const rotateSpeed=(Number(f.aircraftProfile?.stallKmh)||175)*1.12;if(f.speed<rotateSpeed||f.pitch<4||!f.gear||!window.__skyforgeATCState?.takeoffClearance)f.vertical=0;else f.vertical=Math.max(0,(f.speed-rotateSpeed)*.045+(f.pitch-3)*.12)}
+ if(f.alt<=.01){const rotateSpeed=(Number(f.aircraftProfile?.stallKmh)||175)*1.12;if(f.speed<rotateSpeed||f.pitch<4||!f.gear||Number(f.flaps)<1||!window.__skyforgeATCState?.takeoffClearance)f.vertical=0;else f.vertical=Math.max(0,(f.speed-rotateSpeed)*.045+(f.pitch-3)*.12)}
  else f.vertical=(f.pitch/35)*Math.max(0,f.speed/90)*1.7+(lift-.7)*2.0;
  if(f.speed<110&&f.alt>.01)f.vertical=Math.min(f.vertical,-2.5);
  f.alt=Math.max(0,f.alt+f.vertical*dt*5);if(f.alt>15)f.hasTakenOff=true;if(f.hasTakenOff&&f.alt<5)f.phase="LANDING";else if(f.hasTakenOff)f.phase="AIRBORNE";
