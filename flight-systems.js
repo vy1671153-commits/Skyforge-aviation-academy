@@ -22,3 +22,18 @@ export function projectileProgress(elapsed,duration){
  if(!(duration>0))return 1;
  return clamp((Number(elapsed)||0)/duration,0,1);
 }
+
+ 
+// Ground braking rate in km/h per second; wheel brakes and airbrake are distinct.
+export function groundBrakingRate(speed,{wheelBrake=false,airbrake=false}={}){
+ const v=Math.max(0,Number(speed)||0);
+ if(wheelBrake)return airbrake?76:60;
+ return airbrake?Math.min(28,v*.036):0;
+}
+
+// Pull back is positive/nose-up; push forward is negative/nose-down.
+export function pitchCommand({pullBack=false,pushForward=false,joystickY=0}={}){
+ const keyboard=(pullBack?1:0)-(pushForward?1:0);
+ const stick=Math.max(-1,Math.min(1,Number(joystickY)||0));
+ return Math.max(-1,Math.min(1,keyboard+stick));
+}
