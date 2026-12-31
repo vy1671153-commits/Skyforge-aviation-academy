@@ -72,7 +72,8 @@ export function stepAdvancedFlight(f,dt,{pitchInput=0,rollInput=0,yawInput=0,sim
   if(f.hasTakenOff&&f.alt<5)f.phase="LANDING";else if(f.hasTakenOff)f.phase="AIRBORNE";
   if(sim){
     const j=sim.jet;j.position.y=2+f.alt*.003;
-    j.rotation.z=-bank*.45;j.rotation.x=(f.pitch||0)*Math.PI/180*.35;
+    j.rotation.z=-bank*.45;// Positive pitch is nose-up; the aircraft model points along local +Z.
+    j.rotation.x=-(f.pitch||0)*Math.PI/180*.35;
     j.rotation.y=Math.PI+f.heading*Math.PI/180*.1;
     if(sim.camera){sim.camera.position.x=clamp(sim.camera.position.x,-25,25);sim.camera.position.y=4+(f.pitch||0)*.04;sim.camera.lookAt(j.position)}
   }
