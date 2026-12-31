@@ -228,7 +228,7 @@ function createScene(host,opts={}){
  const targets=[];if(opts.targets){for(let i=0;i<5;i++){const target=new THREE.Mesh(new THREE.IcosahedronGeometry(1.3,1),new THREE.MeshStandardMaterial({color:0xe18b53,emissive:0x411b0b}));target.position.set((i%2?1:-1)*(18+i*8),5,-65-i*28);scene.add(target);targets.push(target)}}
  let controls=null;if(!opts.follow&&OrbitControls){controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.autoRotate=true;controls.autoRotateSpeed=.5}
  let w=host.clientWidth,h=host.clientHeight;const resize=()=>{w=Math.max(host.clientWidth,1);h=Math.max(host.clientHeight,1);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)};const ro=typeof ResizeObserver!=="undefined"?new ResizeObserver(resize):null;if(ro)ro.observe(host);else window.addEventListener("resize",resize);resize();
- let disposed=false,raf,frameCallback=null,lastFrameTime=performance.now();function loop(now){if(disposed)return;raf=requestAnimationFrame(loop);const frameDt=Math.min(Math.max((now-lastFrameTime)/1000,0),.05);lastFrameTime=now;if(frameCallback)frameCallback(frameDt,now);if(controls)controls.update();renderer.render(scene,camera)}raf=requestAnimationFrame(loop);
+ let disposed=false,raf,frameCallback=null,lastFrameTime=performance.now();function loop(now){if(disposed)return;raf=requestAnimationFrame(loop);const frameDt=Math.min(Math.max((now-lastFrameTime)/1000,0),.05);lastFrameTime=now;if(frameCallback)frameCallback(frameDt,now);if(disposed)return;if(controls)controls.update();renderer.render(scene,camera)}raf=requestAnimationFrame(loop);
  const cleanup=()=>{disposed=true;cancelAnimationFrame(raf);ro?.disconnect();if(!ro)window.removeEventListener("resize",resize);controls?.dispose();renderer.dispose();host.replaceChildren()};
  return {scene,camera,renderer,jet,targets,runwayGroup,naturalBackdrop,airportDetails,route,setFrameCallback(callback){frameCallback=typeof callback==="function"?callback:null},cleanup};
  }catch(error){console.warn("SKYFORGE 3D unavailable; continuing in safe 2D mode.",error);host.innerHTML="<div class='sf-webgl-fallback'><div>3D GRAPHICS UNAVAILABLE</div><p>SKYFORGE will continue without the 3D preview. Try Low graphics or a browser with WebGL enabled.</p></div>";return null}
@@ -369,7 +369,7 @@ function updateFlightCamera(dt=1/60){
  else{eye=local(0,2.2,13);target=local(0,.05,0)}
  const cameraBlend=1-Math.exp(-18*Math.max(0,dt));sim.camera.position.lerp(eye,cameraBlend);sim.camera.up.set(0,1,0).applyQuaternion(j.quaternion);sim.camera.lookAt(target);
 }
-function runFlightLoop(){cancelAnimationFrame(simRAF);if(!sim?.setFrameCallback)return;const advancePhysics=createFrameStepper(stepFlight,{fixedStep:1/60,maxFrameDelta:.05,maxSteps:4});sim.setFrameCallback((dt)=>{if(!flight||flight.paused)return;advancePhysics(dt);if(!flight||!sim)return;const groundTravel=flight.speed*dt*.012;
+function runFlightLoop(){cancelAnimationFrame(simRAF);if(!sim?.setFrameCallback)return;const advancePhysics=createFrameStepper(dt=>{if(flight&&!flight.paused)stepFlight(dt)},{fixedStep:1/60,maxFrameDelta:.05,maxSteps:4});sim.setFrameCallback((dt)=>{if(!flight||flight.paused)return;advancePhysics(dt);if(!flight||!sim)return;const groundTravel=flight.speed*dt*.012;
  if(groundTravel>0){
   if(sim.runwayGroup){sim.runwayGroup.position.z+=groundTravel;if(sim.runwayGroup.position.z>85)sim.runwayGroup.position.z-=170}
   if(sim.airportDetails){sim.airportDetails.position.z+=groundTravel;if(sim.airportDetails.position.z>85)sim.airportDetails.position.z-=170}
