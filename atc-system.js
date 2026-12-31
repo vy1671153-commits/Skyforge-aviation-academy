@@ -119,7 +119,7 @@ function makeComposer(root){
 }
 function refreshStatus(){
  document.querySelectorAll(".sf-atc-status").forEach(el=>{
-  el.textContent="TAXI "+(state.taxiClearance?"CLEARED":"PENDING")+" · TAKE-OFF "+(state.takeoffClearance?"CLEARED":"PENDING")+" · LANDING "+(state.landingClearance?"CLEARED":"PENDING");
+  el.textContent=(state.controller||"ATC")+" · TAXI "+(state.taxiClearance?"CLEARED":"PENDING")+" · TAKE-OFF "+(state.takeoffClearance?"CLEARED":"PENDING")+" · LANDING "+(state.landingClearance?"CLEARED":"PENDING");
  });
 }
 function createRadioMarkup(compact=false){
@@ -134,7 +134,7 @@ function ensureRadioPanel(){
 function showPreflight(){
  modal=document.createElement("div");modal.className="sf-atc-modal";modal.id="sfATCPreflight";
  modal.innerHTML='<div class="sf-atc-dialog"><div class="sf-atc-kicker">PRE-FLIGHT / MANDATORY RADIO CHECK</div><h2>CONTACT <em>ATC.</em></h2><p>Before the simulator opens, request engine start-up, acknowledge the approval, request taxi and correctly read back the hold-short instruction. Clearances are mandatory.</p><div class="sf-atc-messages" role="log" aria-live="polite"></div><p class="sf-atc-hint">First transmission: identify your call sign and request start-up clearance. You may type or use the microphone.</p><form class="sf-atc-form"><input class="sf-atc-input" maxlength="240" autocomplete="off" placeholder="Type your radio transmission…" aria-label="Radio transmission"><button type="submit">TRANSMIT</button><button type="button" class="sf-atc-mic">MICROPHONE</button></form><div class="sf-atc-foot">FICTIONAL TRAINING ATC · TEXT + SPOKEN AUDIO</div></div>';
- document.body.appendChild(modal);makeComposer(modal);initialMessage(modal,"SKYFORGE 01, Tezpur Training Tower. State your request.");
+ document.body.appendChild(modal);makeComposer(modal);initialMessage(modal,"SKYFORGE 01, "+(state.airportId||"Tezpur")+" Training Tower. State your request.");
  modal.querySelector(".sf-atc-input")?.focus();
 }
 function beginSortie(mode,launch){
