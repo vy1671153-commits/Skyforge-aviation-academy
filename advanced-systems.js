@@ -61,7 +61,7 @@ export function assessMission(missionId,f={}){
  const touchdown=!!f.landed&&touch.validRunway===true;
  const checks={
   emergency:[
-   Number(touch.speed??f.speed)>0&&Number(touch.speed??f.speed)<=420,
+   !!f.emergencyTriggered&&Number(touch.speed??f.speed)>0&&Number(touch.speed??f.speed)<=420,
    !!atc.mayday,
    !!touch.gear&&touch.validRunway!==false&&!!atc.landingClearance,
    touchdown
