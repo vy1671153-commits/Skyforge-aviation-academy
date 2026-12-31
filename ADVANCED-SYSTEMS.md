@@ -73,7 +73,7 @@ See `CLOUD-SETUP.md`. No service-account key belongs in the static website.
 
 ## Automated tests
 
-`npm test` tests atmosphere trends, lift/drag coefficient behaviour, stall penalty, weather presets, crosswind drift, rain drag and finite integration telemetry. The current automated suite contains 52 passing tests. GitHub Actions also syntax-checks the JavaScript modules. Passing unit tests does not replace browser/device, mobile performance, Google OAuth or multiplayer integration testing.
+`npm test` tests atmosphere trends, lift/drag coefficient behaviour, stall penalty, weather presets, crosswind drift, rain drag and finite integration telemetry. The current automated suite contains 53 passing tests. GitHub Actions also syntax-checks the JavaScript modules. Passing unit tests does not replace browser/device, mobile performance, Google OAuth or multiplayer integration testing.
 
 ## Mandatory training ATC radio protocol
 
