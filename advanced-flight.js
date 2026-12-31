@@ -53,7 +53,7 @@ export function stepAdvancedFlight(f,dt,{pitchInput=0,rollInput=0,yawInput=0,sim
   else if(f.airbrake&&f.alt<3)accel-=groundBrakingRate(f.speed,{airbrake:true})/3.6;
   f.speed=clamp((oldSpeed+accel*dt)*3.6,0,900);
   f.vertical=airSpeed*Math.sin(gammaNew);
-  if((f.alt||0)<3&&!f.hasTakenOff&&!takeoffAllowed){f.vertical=0;f.flightPathAngle=0}
+  const onGround=(Number(f.alt)||0)<3&&!f.hasTakenOff;const takeoffReady=takeoffAllowed&&!!f.gear&&Number(f.pitch||0)>=4&&f.speed>=stallKmh*1.08;f.takeoffReady=takeoffReady;if(onGround&&!takeoffReady){f.vertical=0;f.flightPathAngle=0}
   f.alt=Math.max(0,(f.alt||0)+f.vertical*dt);
   const bank=(f.roll||0)*Math.PI/180;
   const turnRate=airSpeed>8?gravity*Math.tan(bank)/airSpeed:0;
