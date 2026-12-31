@@ -54,7 +54,7 @@ test("pitch command remains bounded when keyboard and stick inputs combine",()=>
 });
 
 test("landing safety rejects excessive sink rate, excessive speed and missing ATC clearance",()=>{
- const base={hasTakenOff:true,alt:0,gear:true,lateralOffset:0,vertical:-2,speed:220};
+ const base={hasTakenOff:true,alt:0,gear:true,lateralOffset:0,vertical:-2,speed:220,heading:90};
  assert.equal(classifyLandingSafety(base,{landingClearance:true,maxTouchdownSpeed:260}),"safe");
  assert.equal(classifyLandingSafety({...base,vertical:-9},{landingClearance:true,maxTouchdownSpeed:260}),"hard-landing");
  assert.equal(classifyLandingSafety({...base,speed:280},{landingClearance:true,maxTouchdownSpeed:260}),"excessive-speed");
