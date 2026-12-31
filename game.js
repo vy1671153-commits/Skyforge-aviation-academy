@@ -235,7 +235,7 @@ const getAircraftModelUrls=(index=state.selected)=>{
  if(index>=6)return [stealth,tevy,modern,f15];
  return [modern,f15,stealth,tevy];
 };
-function loadRealAircraft(sim,baseColor=0x9eafbd,aircraftIndex=state.selected){
+function loadRealAircraft(sim,baseColor=0x9eafbd,aircraftIndex=state.selected,onReplace=null){
  if(!sim||!GLTFLoader)return;
  const urls=getAircraftModelUrls(aircraftIndex),cacheKey=urls[0];
  if(!aircraftTemplatePromises.has(cacheKey)){
@@ -252,7 +252,7 @@ function loadRealAircraft(sim,baseColor=0x9eafbd,aircraftIndex=state.selected){
   const old=sim.jet,root=new THREE.Group();root.name="SKYFORGE imported fighter · "+aircraftIndex;root.position.copy(old.position);root.rotation.copy(old.rotation);root.add(visual);root.userData.gearNodes=gearNodes;root.userData.isRealAircraft=true;root.userData.modelSource=asset.url;
   createAnimatedLandingGear(root);addCockpitInterior(root);addEngineEffects(root);
   sim.scene.remove(old);sim.scene.add(root);sim.jet=root;
-  applyLivery(root,readLivery(),baseColor);
+  applyLivery(root,readLivery(),baseColor);onReplace?.(old,root);
  });
 }
 function addAirportEnvironment(scene,night=false,airportId="tezu"){
@@ -699,6 +699,13 @@ function updateRemotePilots(dt=1/60){
    aircraft.userData.nameLabel=createRemotePilotLabel(peer.displayName);aircraft.add(aircraft.userData.nameLabel);
    aircraft.userData.targetPosition=new THREE.Vector3();aircraft.userData.targetYaw=0;
    sim.scene.add(aircraft);sim.remotePilots.set(peer.id,aircraft);
+   const remoteHolder={scene:sim.scene,jet:aircraft,renderer:sim.renderer};
+   loadRealAircraft(remoteHolder,0x4aa7bb,Number(pose.aircraftIndex)||0,(old,root)=>{
+    root.scale.copy(old.scale);root.userData.remotePilot=true;root.userData.aircraftIndex=Number(pose.aircraftIndex)||0;
+    root.userData.nameLabel=old.userData.nameLabel;if(root.userData.nameLabel)root.add(root.userData.nameLabel);
+    root.userData.targetPosition=old.userData.targetPosition;root.userData.targetYaw=old.userData.targetYaw;
+    sim.remotePilots.set(peer.id,root);
+   });
   }
   if(aircraft.userData.aircraftIndex!==(Number(pose.aircraftIndex)||0)){sim.scene.remove(aircraft);aircraft=makeJet(0x4aa7bb,Number(pose.aircraftIndex)||0);aircraft.scale.setScalar(.52);aircraft.userData.remotePilot=true;aircraft.userData.aircraftIndex=Number(pose.aircraftIndex)||0;aircraft.userData.nameLabel=createRemotePilotLabel(peer.displayName);aircraft.add(aircraft.userData.nameLabel);aircraft.userData.targetPosition=new THREE.Vector3();aircraft.userData.targetYaw=0;sim.scene.add(aircraft);sim.remotePilots.set(peer.id,aircraft)}
   aircraft.userData.targetPosition.set((Number(pose.x)||0)-(Number(flight?.worldX)||0),(Number(pose.y)||2)-(2+(Number(flight?.alt)||0)*.003),(Number(pose.z)||0)-(Number(flight?.worldZ)||0)+6);
