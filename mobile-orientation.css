@@ -1,0 +1,10 @@
+/* Mobile phone landscape gate; tablet layouts remain unrestricted. */
+#sfPhoneRotateGate{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:24px;background:rgba(3,10,18,.97);color:#eaf3fb;text-align:center}
+.sf-rotate-card{width:min(420px,100%);padding:30px 22px;border:1px solid #5bdeeb;background:#10243a;box-shadow:0 20px 70px #000b}
+.sf-rotate-card h2{font:800 34px "Barlow Condensed",sans-serif;letter-spacing:1px;margin:15px 0;color:#5bdeeb}
+.sf-rotate-card p{font-size:13px;line-height:1.7;color:#eaf3fb}
+.sf-rotate-card small{font-size:10px;color:#9db5c9}
+.sf-phone-icon{font-size:48px;color:#ffc16e}
+.sf-webgl-fallback{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:10px;padding:24px;background:radial-gradient(ellipse,#183a50,#071522);color:#eaf3fb;text-align:center}
+.sf-webgl-fallback div{font:700 25px "Barlow Condensed",sans-serif;color:#5bdeeb}
+.sf-webgl-fallback p{max-width:360px;font:12px/1.7 Inter,sans-serif;color:#b3c6d7}
