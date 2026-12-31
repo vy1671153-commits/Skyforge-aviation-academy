@@ -738,6 +738,7 @@ function stepFlight(dt){
  if(sim){const j=sim.jet;updateGearVisuals(j,f);j.position.y=2+f.alt*.003;j.rotation.z=-f.roll*Math.PI/180*.45;// Positive pitch is nose-up; the aircraft model points along local +Z.
  j.rotation.x=-f.pitch*Math.PI/180*.35;j.rotation.y=Math.PI+f.heading*Math.PI/180*.1;
  }
+ updateRemotePilots(dt);window.__skyforgeCloudPublishPose?.({x:flight.worldX||0,y:2+(flight.alt||0)*.003,z:flight.worldZ||0,heading:flight.heading,speed:flight.speed,altitude:flight.alt,aircraftIndex:state.selected,health:flight.multiplayerHealth??100,score:flight.multiplayerScore||0});
  if(updateGroundState(dt))return;
 }
 function updateGroundState(dt){
