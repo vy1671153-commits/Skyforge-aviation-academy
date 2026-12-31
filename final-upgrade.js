@@ -10,26 +10,26 @@ function feedbackModal(){if($("#sfFeedbackModal"))return;const m=document.create
 async function developerGate(){
  if($("#sfDeveloperModal"))return;
  const m=document.createElement("div");m.className="modal-backdrop";m.id="sfDeveloperModal";
- m.innerHTML='<div class="modal"><div class="eyebrow">PROJECT MAINTENANCE</div><h2>DEVELOPER <em>ACCESS.</em></h2><p>Enter your private developer password to view registered SKYFORGE accounts. Account administration is verified by Firebase Cloud Functions; the password is not stored in this website.</p><label for="sfDeveloperPassword">DEVELOPER PASSWORD</label><input id="sfDeveloperPassword" type="password" autocomplete="current-password" style="width:100%;margin:8px 0 14px;padding:11px;background:#071522;color:white;border:1px solid #34536b" placeholder="Enter password" aria-label="Developer password"><div class="btn-row"><button class="btn" id="sfDeveloperLogin">UNLOCK PANEL</button><button class="btn ghost" id="sfCloseDev">CLOSE</button></div><p id="sfDeveloperStatus" role="status" aria-live="polite"></p><div id="sfDeveloperAccounts"></div></div>';
+ m.innerHTML='<div class="modal"><div class="eyebrow">PROJECT MAINTENANCE</div><h2>DEVELOPER <em>ACCESS.</em></h2><p>Enter your private developer password to view registered SKYFORGE accounts. Account administration is verified by a Supabase Edge Function; the password is checked server-side and is not stored in this website.</p><label for="sfDeveloperPassword">DEVELOPER PASSWORD</label><input id="sfDeveloperPassword" type="password" autocomplete="current-password" style="width:100%;margin:8px 0 14px;padding:11px;background:#071522;color:white;border:1px solid #34536b" placeholder="Enter password" aria-label="Developer password"><div class="btn-row"><button class="btn" id="sfDeveloperLogin">UNLOCK PANEL</button><button class="btn ghost" id="sfCloseDev">CLOSE</button></div><p id="sfDeveloperStatus" role="status" aria-live="polite"></p><div id="sfDeveloperAccounts"></div></div>';
  document.body.appendChild(m);
  const status=m.querySelector("#sfDeveloperStatus"),listHost=m.querySelector("#sfDeveloperAccounts");
- let verifiedPassword="",pageToken=null;
+ let verifiedPassword="",nextPage=1;
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
- const loadPage=async(token=null)=>{
+ const loadPage=async(page=1)=>{
   status.textContent="Loading registered accounts…";
   try{
    const {adminCall}=await import("./developer-admin.js");
-   const result=await adminCall(verifiedPassword,"listAccounts","",token);
-   pageToken=result.nextPageToken||null;
-   listHost.innerHTML='<h3 style="margin-top:18px">REGISTERED ACCOUNTS · '+result.users.length+' SHOWN</h3>'+(result.users.length?result.users.map(u=>'<article class="sf-panel" style="margin:9px 0"><b>'+esc(u.displayName||"Guest pilot")+'</b><p style="margin:5px 0">UID: <code>'+esc(u.uid)+'</code></p><small>CREATED: '+esc(u.createdAt||"Unknown")+' · LAST SIGN-IN: '+esc(u.lastSignInTime||"Never")+'</small><p><small>PROVIDER: '+esc((u.providers||[]).join(", ")||"Anonymous")+' · '+(u.disabled?"DISABLED":"ACTIVE")+'</small></p>'+(u.uid===result.callerUid?'<small>THIS IS THE CURRENT DEVELOPER SESSION</small>':'<button class="btn danger" data-delete-account="'+esc(u.uid)+'" type="button">DELETE ACCOUNT</button>')+'</article>').join(""):'<p>No Firebase Authentication accounts found.</p>')+(pageToken?'<button class="btn ghost" id="sfNextAccounts" type="button">LOAD NEXT PAGE</button>':'');
+   const result=await adminCall(verifiedPassword,"listAccounts","",page);
+   nextPage=result.nextPage||null;
+   listHost.innerHTML='<h3 style="margin-top:18px">REGISTERED ACCOUNTS · '+result.users.length+' SHOWN</h3>'+(result.users.length?result.users.map(u=>'<article class="sf-panel" style="margin:9px 0"><b>'+esc(u.displayName||"Guest pilot")+'</b><p style="margin:5px 0">UID: <code>'+esc(u.uid)+'</code></p><small>CREATED: '+esc(u.createdAt||"Unknown")+' · LAST SIGN-IN: '+esc(u.lastSignInTime||"Never")+'</small><p><small>PROVIDER: '+esc((u.providers||[]).join(", ")||"Anonymous")+' · '+(u.disabled?"DISABLED":"ACTIVE")+'</small></p>'+(u.uid===result.callerUid?'<small>THIS IS THE CURRENT DEVELOPER SESSION</small>':'<button class="btn danger" data-delete-account="'+esc(u.uid)+'" type="button">DELETE ACCOUNT</button>')+'</article>').join(""):'<p>No registered SKYFORGE accounts found.</p>')+(nextPage?'<button class="btn ghost" id="sfNextAccounts" type="button">LOAD NEXT PAGE</button>':'');
    listHost.querySelectorAll("[data-delete-account]").forEach(b=>b.onclick=async()=>{
     const uid=b.dataset.deleteAccount;
-    if(!confirm("Permanently delete this Firebase account and its SKYFORGE cloud records? This cannot be undone."))return;
+    if(!confirm("Permanently delete this Supabase account and its SKYFORGE cloud records? This cannot be undone."))return;
     b.disabled=true;status.textContent="Deleting account…";
     try{const {adminCall}=await import("./developer-admin.js");await adminCall(verifiedPassword,"deleteAccount",uid);status.textContent="Account deleted.";await loadPage(null)}
     catch(error){status.textContent=error.message||"Account deletion failed.";b.disabled=false}
    });
-   listHost.querySelector("#sfNextAccounts")?.addEventListener("click",()=>loadPage(pageToken));
+   listHost.querySelector("#sfNextAccounts")?.addEventListener("click",()=>loadPage(nextPage));
    status.textContent="Developer access verified.";
   }catch(error){status.textContent=error.message||"Could not load accounts."}
  };

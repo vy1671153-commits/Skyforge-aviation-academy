@@ -1,7 +1,7 @@
 name: SKYFORGE tests
 on:
   push:
-    branches: [main, skyforge-advanced-systems]
+    branches: [main, skyforge-advanced-systems, migration/firebase-to-supabase]
   pull_request:
     branches: [main]
 jobs:
@@ -18,7 +18,7 @@ jobs:
           set -euo pipefail
           base="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${SOURCE_REF}"
           mkdir -p tests functions
-          for file in game.js advanced-flight.js frame-pacing.js flight-systems.js expansion.js cloud-multiplayer.js developer-admin.js final-upgrade.js mission-visuals.js hangar-aircraft-photos.js atc-system.js cockpit-instruments.js advanced-systems.js multiplayer-combat.js package.json; do
+          for file in game.js advanced-flight.js frame-pacing.js flight-systems.js expansion.js cloud-multiplayer.js developer-admin.js supabase-client.js supabase-config.js final-upgrade.js mission-visuals.js hangar-aircraft-photos.js atc-system.js cockpit-instruments.js advanced-systems.js multiplayer-combat.js package.json; do
             curl --fail --silent --show-error "$base/$file" -o "$file"
           done
           curl --fail --silent --show-error "$base/tests/advanced-flight.test.js" -o tests/advanced-flight.test.js
@@ -29,7 +29,6 @@ jobs:
           curl --fail --silent --show-error "$base/tests/advanced-systems.test.js" -o tests/advanced-systems.test.js
           curl --fail --silent --show-error "$base/tests/multiplayer-combat.test.js" -o tests/multiplayer-combat.test.js
           curl --fail --silent --show-error "$base/multiplayer-combat.js" -o multiplayer-combat.js
-          curl --fail --silent --show-error "$base/functions/index.js" -o functions/index.js
           curl --fail --silent --show-error "$base/developer-admin.js" -o developer-admin.js
       - run: node --check game.js
       - run: node --check frame-pacing.js
@@ -38,6 +37,8 @@ jobs:
       - run: node --check expansion.js
       - run: node --check cloud-multiplayer.js
       - run: node --check developer-admin.js
+      - run: node --check supabase-client.js
+      - run: node --check supabase-config.js
       - run: node --check final-upgrade.js
       - run: node --check mission-visuals.js
       - run: node --check hangar-aircraft-photos.js
@@ -45,5 +46,4 @@ jobs:
       - run: node --check cockpit-instruments.js
       - run: node --check advanced-systems.js
       - run: node --check multiplayer-combat.js
-      - run: node --check functions/index.js
       - run: npm test
