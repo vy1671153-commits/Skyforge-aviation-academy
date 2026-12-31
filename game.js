@@ -636,7 +636,7 @@ function updateMissionTracking(f,previousHeading){
  f.maxAltitude=Math.max(Number(f.maxAltitude)||0,Number(f.alt)||0);
  f.maxBank=Math.max(Number(f.maxBank)||0,Math.abs(Number(f.roll)||0));
  if(f.hasTakenOff&&f.alt>=250)f.terrainClearanceEstablished=true;
- if(f.terrainClearanceEstablished&&f.alt<250)f.terrainClearanceLost=true;
+ if(f.terrainClearanceEstablished&&!f.navigationReached&&f.alt<250)f.terrainClearanceLost=true;
  if(f.turnCompleted&&Math.abs(Number(f.roll)||0)<12&&Math.abs(Number(f.pitch)||0)<8)f.pitchRecovered=true;
  const signedDelta=((Number(f.heading)-Number(previousHeading)+540)%360)-180;
  if(Math.abs(Number(f.roll)||0)>12&&Math.abs(signedDelta)>.01){
