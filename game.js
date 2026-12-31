@@ -76,6 +76,21 @@ function addCockpitInterior(jet){
  jet.add(group);jet.userData.cockpitInterior=group;
 }
 
+function addEngineEffects(jet){
+ if(!jet||jet.getObjectByName("sfEngineEffects"))return;
+ const group=new THREE.Group();group.name="sfEngineEffects";const flames=[];
+ for(const side of [-1,1]){
+  const flame=new THREE.Mesh(new THREE.ConeGeometry(.14,.9,10),new THREE.MeshBasicMaterial({color:0xff8b3d,transparent:true,opacity:0,depthWrite:false,toneMapped:false}));
+  flame.rotation.x=-Math.PI/2;flame.position.set(side*.48,-.02,-2.72);flame.visible=false;group.add(flame);flames.push(flame);
+  const core=new THREE.Mesh(new THREE.ConeGeometry(.07,.55,8),new THREE.MeshBasicMaterial({color:0xd9f7ff,transparent:true,opacity:0,depthWrite:false,toneMapped:false}));
+  core.rotation.x=-Math.PI/2;core.position.set(side*.48,-.02,-2.68);core.visible=false;group.add(core);flames.push(core);
+ }
+ jet.add(group);jet.userData.engineFlames=flames;
+}
+function updateEngineEffects(){
+ if(!sim?.jet?.userData.engineFlames||!flight)return;const power=flight.engine?flight.throttle:0;
+ for(let i=0;i<sim.jet.userData.engineFlames.length;i++){const flame=sim.jet.userData.engineFlames[i],core=i%2===1;flame.visible=power>.3;flame.material.opacity=flame.visible?(core?.45:.28+power*.65):0;flame.scale.setScalar(core?.65+power*.55:.55+power*1.15)}
+}
 function makeJet(color=0x9eafbd){
  const g=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color,metalness:.58,roughness:.38}),dark=new THREE.MeshStandardMaterial({color:0x172c40,metalness:.62,roughness:.38}),glass=new THREE.MeshPhysicalMaterial({color:0x397f9a,metalness:.35,roughness:.12,transparent:true,opacity:.28,clearcoat:1,clearcoatRoughness:.08});
  const add=(geo,m,p,r)=>{const o=new THREE.Mesh(geo,m);if(m===mat)o.userData.paintable=true;o.position.set(...p);if(r)o.rotation.set(...r);o.castShadow=true;o.receiveShadow=true;g.add(o);return o};
@@ -116,7 +131,7 @@ function makeJet(color=0x9eafbd){
  const noseStrut=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,.48,10),dark);noseStrut.position.set(0,-.22,0);noseGear.add(noseStrut);
  const noseWheel=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.1,14),dark);noseWheel.rotation.z=Math.PI/2;noseWheel.position.set(0,-.47,0);noseGear.add(noseWheel);
  noseGear.position.set(0,-.08,1.75);g.add(noseGear);gearParts.push(noseGear);
- g.userData.gearParts=gearParts;g.userData.fallbackAircraft=true;addCockpitInterior(g);
+ g.userData.gearParts=gearParts;g.userData.fallbackAircraft=true;addCockpitInterior(g);addEngineEffects(g);
  return g;
 }
 const getAircraftModelUrls=()=>[
@@ -131,7 +146,7 @@ function loadRealAircraft(sim,baseColor=0x9eafbd){
   const model=template.clone(true),bounds=new THREE.Box3().setFromObject(template),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3()),scale=5.8/(Math.max(size.x,size.z)||1);
   model.scale.setScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.metalness=Math.min(.75,o.material.metalness??.35);o.material.roughness=Math.max(.28,o.material.roughness??.5)}}});
-  const old=sim.jet,pos=old.position.clone(),rot=old.rotation.clone();sim.scene.remove(old);model.position.add(pos);model.rotation.x+=rot.x;model.rotation.y+=rot.y;model.rotation.z+=rot.z;model.userData.isRealAircraft=true;model.name="F-15 Eagle · textured CC0 model";addCockpitInterior(model);sim.scene.add(model);sim.jet=model;
+  const old=sim.jet,pos=old.position.clone(),rot=old.rotation.clone();sim.scene.remove(old);model.position.add(pos);model.rotation.x+=rot.x;model.rotation.y+=rot.y;model.rotation.z+=rot.z;model.userData.isRealAircraft=true;model.name="F-15 Eagle · textured CC0 model";addCockpitInterior(model);addEngineEffects(model);sim.scene.add(model);sim.jet=model;
   applyLivery(model,readLivery(),baseColor);
  });
 }
@@ -362,7 +377,7 @@ function renderFlight(){const mode=flight.mode;const label={routine:"ROUTINE FLI
 function bindHold(){ $$("[data-hold]").forEach(b=>{const k=b.dataset.hold;const on=e=>{e.preventDefault();held[k]=true;b.classList.add("held")};const off=e=>{e.preventDefault();held[k]=false;b.classList.remove("held")};b.addEventListener("pointerdown",on);["pointerup","pointercancel","pointerleave"].forEach(ev=>b.addEventListener(ev,off))})}
 function fireTrainingAmmo(kind){
  if(!flight||flight.mode!=="airstrike"){toast("Practice ammunition is available in the fictional Airstrike Challenge.");return}
- const target=sim?.targets?.find(t=>!t.userData.hit&&!t.userData.pending);if(!target||!sim?.scene||!sim?.jet){toast("All five training drones have been tagged.");return}
+ const target=sim?.targets?.find(t=>!t.userData.hit&&!t.userData.pending);if(!target||!sim?.scene||!sim?.jet){if(sim?.targets?.every(t=>t.userData.hit))toast("All five training drones have been tagged.");return}
  target.userData.pending=true;
  const origin=sim.jet.localToWorld(new THREE.Vector3(0,kind==="missile"?-.02:-.08,kind==="missile"?1.15:1.45));
  const destination=target.getWorldPosition(new THREE.Vector3()),direction=destination.clone().sub(origin).normalize();
@@ -385,7 +400,7 @@ function addTrainingImpact(target,kind){
  const ring=new THREE.Mesh(new THREE.TorusGeometry(.65,.08,7,24),new THREE.MeshBasicMaterial({color:0xffd18a,transparent:true,opacity:.9,depthWrite:false}));group.add(ring);
  const sparks=[];for(let i=0;i<8;i++){const spark=new THREE.Mesh(new THREE.SphereGeometry(.075,6,5),new THREE.MeshBasicMaterial({color:i%2?0xffb45f:0x8feeff,transparent:true,opacity:1,toneMapped:false}));spark.position.set(Math.cos(i*Math.PI/4)*.3,Math.sin(i*Math.PI/4)*.3,0);group.add(spark);sparks.push({mesh:spark,velocity:new THREE.Vector3(Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4),((i%3)-1)*.45).multiplyScalar(5)})}
  sim.scene.add(group);sim.effects.push({group,core,ring,sparks,age:0,duration:.72});
- target.userData.pending=false;target.userData.hit=true;target.material.color.set(0x64df9a);target.material.emissive.set(0x123c26);
+ target.userData.pending=false;target.userData.hit=true;target.material.color.set(0x64df9a);target.material.emissive.set(0x123c26);target.children.forEach(child=>{if(child.material?.color)child.material.color.set(0x65e7a3);if(child.isPointLight)child.color.set(0x65e7a3)});
  const award=scoreTrainingHit(flight,kind);toast((kind==="missile"?"MISSILE IMPACT":"GUN HIT")+" · TARGET "+flight.targets+"/5 · +"+award+" SCORE");renderTelemetry();
 }
 function updateTrainingVisuals(dt){
@@ -424,7 +439,7 @@ function runFlightLoop(){cancelAnimationFrame(simRAF);if(!sim?.setFrameCallback)
   if(sim.naturalBackdrop){sim.naturalBackdrop.position.z+=groundTravel*.35;if(sim.naturalBackdrop.position.z>140)sim.naturalBackdrop.position.z-=360}
  }
  if(sim.route&&flight.mode==="route"){for(const gate of sim.route.markers){if(gate.visible){gate.position.z+=flight.speed*dt*.035;if(gate.position.z>7){gate.visible=false;sim.route.passed++;flight.score+=150;toast("Navigation gate "+sim.route.passed+"/3 passed · +150 score")}}}sim.route.destination.position.z+=flight.speed*dt*.035}
- if(flight.mode==="airstrike"&&(keys[" "]||held.practiceGun)&&flight.time>=(flight.nextGunAt||0)){fireTrainingAmmo("gun");flight.nextGunAt=flight.time+.14}updateTrainingVisuals(dt);updateFlightCamera(dt);renderTelemetry();});}
+ if(flight.mode==="airstrike"&&(keys[" "]||held.practiceGun)&&flight.time>=(flight.nextGunAt||0)){fireTrainingAmmo("gun");flight.nextGunAt=flight.time+.14}updateTrainingVisuals(dt);updateEngineEffects();updateFlightCamera(dt);renderTelemetry();});}
 function stepFlight(dt){
  const f=flight;if(!f.engine)f.throttle=Math.max(0,f.throttle-dt*.12);
  const k=held, key=(name)=>!!keys[name];
