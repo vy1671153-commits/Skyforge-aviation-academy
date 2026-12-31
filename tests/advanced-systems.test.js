@@ -9,9 +9,10 @@ test("adaptive quality responds to sustained low and high FPS samples",()=>{asse
 test("mission assessment requires all declared checks",()=>{assert.equal(assessMission("emergency",{atc:{mayday:true,landingClearance:true},emergencyTriggered:true,touchdown:{speed:220,gear:true,vertical:1,validRunway:true},landed:true}).complete,true);assert.equal(assessMission("emergency",{atc:{mayday:true},emergencyTriggered:true,speed:220,gear:true,alt:1,landed:true}).complete,false)});
 
 test("mountain mission checks navigation, altitude, bank and valid touchdown",()=>{
- const good={maxAltitude:1200,maxBank:32,navigationReached:true,landed:true,touchdown:{validRunway:true}};
+ const good={maxAltitude:1200,maxBank:32,navigationReached:true,terrainClearanceEstablished:true,terrainClearanceLost:false,landed:true,touchdown:{validRunway:true}};
  assert.equal(assessMission("mountain",good).complete,true);
  assert.equal(assessMission("mountain",{...good,maxBank:58}).complete,false);
+ assert.equal(assessMission("mountain",{...good,terrainClearanceLost:true}).complete,false);
 });
 test("aerobatics mission requires a completed turn and level recovery",()=>{
  const good={turnCompleted:true,maxBank:52,pitchRecovered:true,landed:true,touchdown:{validRunway:true}};
