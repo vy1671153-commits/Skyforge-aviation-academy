@@ -51,3 +51,8 @@ export function classifyLandingSafety(f,{runwayHalfWidth=6.5,contactHeight=.05,l
  if(Number(f.speed||0)>maxTouchdownSpeed)return "excessive-speed";
  return "safe";
 }
+
+export function classifyImpact(f,{terrainClearanceM=30,maxSinkRateMps=12}={}){
+ if(!f||!f.hasTakenOff||Number(f.alt)>terrainClearanceM)return "airborne";
+ return Number(f.vertical)<-Math.abs(maxSinkRateMps)?"terrain-impact":"clear";
+}
