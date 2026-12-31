@@ -7,7 +7,8 @@ export function createATCState(mode="routine",airportId="tezu"){
  return {mode,airportId,callSign:"SKYFORGE 01",trainingCodeword:radio.word,squawkCode:radio.squawk,runway,controller:"GROUND",stage:"startup-request",taxiClearance:false,takeoffClearance:false,landingClearance:false,airborne:false,mayday:false,emergencyAcknowledged:false,transcript:[]};
 }
 const norm=s=>String(s||"").toLowerCase().replace(/[’']/g,"'").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
-const hasCallsign=(s,state)=>s.includes("skyforge 01")||s.includes("skyforge one")||s.includes("sky forge 01");
+const hasCallsign=(s,state)=>s.includes("skyforge 01")||s.includes("skyforge one")||s.includes("sky forge 01")||s.includes("skyforge zero one")||s.includes("sky forge zero one")||s.includes("skyforge oh one");
+const squawkReadback=(s,code)=>{const words={"4271":"four two seven one","3146":"three one four six","5823":"five eight two three","6412":"six four one two","7354":"seven three five four"}[code]||"";return s.includes(code)||(words&&s.includes(words))};
 const runwayReadback=(s,runway="09")=>{
  const words={"04":"zero four","09":"zero niner","13":"one three","18":"one eight"}[runway]||runway;
  return new RegExp("runway\\s*"+runway+"|runway "+words,"i").test(s);
@@ -41,7 +42,7 @@ export function processATCMessage(state,message){
   return say("SKYFORGE 01, identify with your call sign, request start-up clearance and include verification codeword "+state.trainingCodeword+".");
  }
  if(state.stage==="startup-readback"){
-  if(hasCallsign(text,state)&&/start ?up/.test(text)&&/(approved|roger|wilco)/.test(text)&&text.includes(state.squawkCode)){state.stage="taxi-request";state.controller="GROUND";return say("Readback correct. Squawk "+state.squawkCode+" set. Contact Ground and request taxi to runway "+state.runway+".");}
+  if(hasCallsign(text,state)&&/start ?up/.test(text)&&/(approved|roger|wilco)/.test(text)&&squawkReadback(text,state.squawkCode)){state.stage="taxi-request";state.controller="GROUND";return say("Readback correct. Squawk "+state.squawkCode+" set. Contact Ground and request taxi to runway "+state.runway+".");}
   return say("Readback incorrect. Include SKYFORGE 01, start-up approved and squawk "+state.squawkCode+".");
  }
  if(state.stage==="taxi-request"){
@@ -88,13 +89,13 @@ function addTranscript(role,text,root){
  const item=document.createElement("div");item.className="sf-atc-message "+role;item.innerHTML="<b>"+(role==="atc"?"ATC":"PILOT")+"</b><span>"+escapeHTML(text)+"</span>";list.appendChild(item);list.scrollTop=list.scrollHeight;
 }
 function initialMessage(root,text){
- addTranscript("atc",text,root);speak(text);
+ state.transcript.push({role:"atc",text});addTranscript("atc",text,root);speak(text);
 }
 function sendMessage(input,root){
  const value=input.value.trim();if(!value)return;
- addTranscript("pilot",value,root);input.value="";
+ addTranscript("pilot",value,root);state.transcript.push({role:"pilot",text:value});input.value="";
  const result=processATCMessage(state,value);
- addTranscript("atc",result.reply,root);speak(result.reply);
+ addTranscript("atc",result.reply,root);state.transcript.push({role:"atc",text:result.reply});speak(result.reply);
  if(result.launch){
   if(modal){modal.remove();modal=null}
   launchCallback?.(sortieMode);
@@ -131,7 +132,7 @@ function ensureRadioPanel(){
  const sidebar=document.querySelector(".flight-sidebar");if(!sidebar||sidebar.querySelector(".sf-atc-panel"))return;
  const holder=document.createElement("div");holder.innerHTML=createRadioMarkup();const panel=holder.firstElementChild;sidebar.prepend(panel);radioPanel=panel;makeComposer(panel);refreshStatus();
  if(state.transcript.length===0)initialMessage(panel,"SKYFORGE 01, Tower. Squawk "+state.squawkCode+" is assigned. Request take-off clearance when ready and read back the runway.");
- for(const m of state.transcript)addTranscript(m.role,m.text,panel);
+ else for(const m of state.transcript)addTranscript(m.role,m.text,panel);
 }
 function showPreflight(){
  modal=document.createElement("div");modal.className="sf-atc-modal";modal.id="sfATCPreflight";
