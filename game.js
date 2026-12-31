@@ -539,6 +539,8 @@ function runFlightLoop(){cancelAnimationFrame(simRAF);if(!sim?.setFrameCallback)
  if(flight.mode==="airstrike"&&(keys[" "]||held.practiceGun)&&flight.time>=(flight.nextGunAt||0)){fireTrainingAmmo("gun");flight.nextGunAt=flight.time+.14}updateTrainingVisuals(dt);updateEngineEffects();updateFlightCamera(dt);updateRemotePilots(dt);window.__skyforgeCloudPublishPose?.({x:flight.worldX||0,y:2+(flight.alt||0)*.003,z:flight.worldZ||0,heading:flight.heading,speed:flight.speed,altitude:flight.alt});renderTelemetry();});}
 function updateMissionTracking(f,previousHeading){
  f.maxAltitude=Math.max(Number(f.maxAltitude)||0,Number(f.alt)||0);
+ f.maxBank=Math.max(Number(f.maxBank)||0,Math.abs(Number(f.roll)||0));
+ if(f.turnCompleted&&Math.abs(Number(f.roll)||0)<12&&Math.abs(Number(f.pitch)||0)<8)f.pitchRecovered=true;
  const delta=Math.abs(((Number(f.heading)-Number(previousHeading)+540)%360)-180);
  f.turnProgress=(Number(f.turnProgress)||0)+delta;if(f.turnProgress>=330)f.turnCompleted=true;
  if(Math.abs(Number(f.worldZ)||0)>70&&f.maxAltitude>=250)f.navigationReached=true;
@@ -579,7 +581,7 @@ function updateGroundState(dt){
  if(contact==="gear-up"){crashFlight("LANDING GEAR RETRACTED AT TOUCHDOWN");return true}
  if(contact==="off-runway"){crashFlight("AIRCRAFT TOUCHED DOWN OUTSIDE THE RUNWAY");return true}
  if(contact==="runway"&&!window.__skyforgeATCState?.landingClearance){crashFlight("UNAUTHORIZED LANDING — ATC LANDING CLEARANCE REQUIRED");return true}
- if(contact==="runway"&&f.speed<85&&f.time>12){finishFlight();return true}
+ if(contact==="runway"&&!f.touchdown){f.touchdown={validRunway:true,speed:f.speed,heading:f.heading,vertical:f.vertical,gear:f.gear,lateralOffset:Math.abs(f.lateralOffset||0)};}\n if(contact==="runway"&&f.speed<85&&f.time>12){finishFlight();return true}
  return false;
 }
 function crashFlight(reason){
