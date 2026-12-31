@@ -64,3 +64,8 @@ All modules must be completed before the qualification screen unlocks the hangar
 The flight model is a simplified educational game model. Displayed angle of attack, G-load, Mach, vertical speed and other telemetry are estimates, not validated aerodynamic calculations or certified instrument models. The aircraft performance profiles and procedural silhouettes are not equivalent to fully validated aircraft-specific flight-dynamics models or individually authored high-fidelity 3D assets. ATC is deterministic scripted training logic, not a live air-traffic-control service. Do not use SKYFORGE for real flight training or aircraft decisions.
 
 The 20 named control actions are represented in the flight UI (six primary directional inputs and fourteen system actions). Actual behaviour and usability still require device/browser testing before calling the game release-ready.
+
+
+## Advanced systems milestone
+
+The advanced-systems branch includes airport-aware scripted ATC, emergency call handling, local flight replay, and an optional Firebase synchronized 3D lobby. Browser/device verification and Firebase deployment are still required before release.
