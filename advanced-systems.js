@@ -51,8 +51,8 @@ export function assessMission(missionId,f={}){
  const m=MISSIONS.find(x=>x.id===missionId);if(!m)return {complete:false,reason:"Unknown mission"};
  const speed=Number(f.speed)||0,alt=Number(f.alt)||0,gear=!!f.gear,heading=Number(f.heading)||0;
  const checks={
-  emergency:[!!f.atc?.mayday,speed>=140&&speed<=420,gear&&alt<3,!!f.landed],
-  mountain:[alt>=250&&alt<=3500,Math.abs(Number(f.roll)||0)<=45,!!f.navigationReached,!!f.landed],
+  emergency:[!!f.atc?.mayday,speed>0&&speed<=420,gear&&alt<3,!!f.landed],
+  mountain:[(Number(f.maxAltitude)||alt)>=250&&(Number(f.maxAltitude)||alt)<=3500,Math.abs(Number(f.roll)||0)<=45,!!f.navigationReached,!!f.landed],
   aerobatics:[!!f.turnCompleted,Math.abs(Number(f.roll)||0)<=65,Math.abs(Number(f.pitch)||0)<=15,!!f.landed],
   carrier:[gear,Math.abs(((heading-90+540)%360)-180)<=8,Math.abs(Number(f.vertical)||0)<=5,!!f.landed]
  }[missionId]||[];
