@@ -62,3 +62,16 @@ test("landing safety rejects excessive sink rate, excessive speed and missing AT
  assert.equal(classifyLandingSafety({...base,heading:130},{landingClearance:true,maxTouchdownSpeed:260,runwayHeading:90,maxHeadingError:25}),"misaligned");
  assert.equal(classifyLandingSafety({...base,heading:44},{landingClearance:true,maxTouchdownSpeed:260,runwayHeading:40,maxHeadingError:8}),"safe");
 });
+
+test("screen-space joystick pulled down commands nose-up",()=>{
+ assert.equal(pitchCommand({joystickY:1}),1);
+});
+test("screen-space joystick pushed up commands nose-down",()=>{
+ assert.equal(pitchCommand({joystickY:-1}),-1);
+});
+test("high-speed takeoff roll with gear retracted is a crash condition",()=>{
+ assert.equal(classifyGroundContact({hasTakenOff:false,alt:0,gear:false,speed:120,lateralOffset:0}),"gear-up");
+});
+test("idle aircraft on the ground is not falsely classified as a crash",()=>{
+ assert.equal(classifyGroundContact({hasTakenOff:false,alt:0,gear:false,speed:0,lateralOffset:0}),"ground");
+});
