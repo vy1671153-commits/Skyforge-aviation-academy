@@ -1,11 +1,11 @@
 /* SKYFORGE integrated flight-systems layer.
    Educational game systems only; not operational flight software. */
 export const AIRPORTS = Object.freeze([
- {id:"tezu",name:"Tezpur Training Field",code:"VETZ",elevationM:73,runways:[{id:"09/27",heading:90,lengthM:2745,widthM:45,surface:"asphalt"}],terrain:"Brahmaputra valley",ils:false},
- {id:"highland",name:"Highland Ridge Airfield",code:"SFHR",elevationM:1280,runways:[{id:"04/22",heading:40,lengthM:1900,widthM:30,surface:"asphalt"}],terrain:"mountain basin",ils:false},
- {id:"coast",name:"Coastal Point Airport",code:"SFCP",elevationM:12,runways:[{id:"18/36",heading:180,lengthM:3100,widthM:45,surface:"asphalt"}],terrain:"coastal plain",ils:true},
- {id:"desert",name:"Desert Range Base",code:"SFDR",elevationM:410,runways:[{id:"13/31",heading:130,lengthM:3600,widthM:60,surface:"concrete"}],terrain:"arid plateau",ils:true},
- {id:"carrier",name:"Aster Naval Training Deck",code:"SFNV",elevationM:0,runways:[{id:"09",heading:90,lengthM:290,widthM:28,surface:"carrier deck"}],terrain:"open water",ils:false}
+ {id:"tezu",name:"Tezpur Training Field",code:"VETZ",elevationM:73,worldX:0,worldZ:0,runways:[{id:"09/27",heading:90,lengthM:2745,widthM:45,surface:"asphalt"}],terrain:"Brahmaputra valley",ils:false},
+ {id:"highland",name:"Highland Ridge Airfield",code:"SFHR",elevationM:1280,worldX:220,worldZ:260,runways:[{id:"04/22",heading:40,lengthM:1900,widthM:30,surface:"asphalt"}],terrain:"mountain basin",ils:false},
+ {id:"coast",name:"Coastal Point Airport",code:"SFCP",elevationM:12,worldX:700,worldZ:50,runways:[{id:"18/36",heading:180,lengthM:3100,widthM:45,surface:"asphalt"}],terrain:"coastal plain",ils:true},
+ {id:"desert",name:"Desert Range Base",code:"SFDR",elevationM:410,worldX:-500,worldZ:100,runways:[{id:"13/31",heading:130,lengthM:3600,widthM:60,surface:"concrete"}],terrain:"arid plateau",ils:true},
+ {id:"carrier",name:"Aster Naval Training Deck",code:"SFNV",elevationM:0,worldX:150,worldZ:-650,runways:[{id:"09",heading:90,lengthM:290,widthM:28,surface:"carrier deck"}],terrain:"open water",ils:false}
 ]);
 export const AIRCRAFT_PROFILES = Object.freeze([
  {id:"sky-01",name:"SKY-01 Trainer",role:"trainer",massKg:5200,wingAreaM2:22,thrustN:42000,stallKmh:150,cruiseKmh:480,turnRate:1.0},
