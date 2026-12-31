@@ -151,7 +151,8 @@ function makeJet(color=0x9eafbd){
  // Raised two-piece canopy and nose sensor.
  const canopy=add(new THREE.SphereGeometry(1,20,14),glass,[0,.32,1.05]);canopy.scale.set(.34,.28,.86);
  add(new THREE.SphereGeometry(.09,12,8),dark,[0,.04,3.35]);
- // Three-point retractable gear with articulated pivots, wheels and doors.\n createAnimatedLandingGear(g);g.userData.fallbackAircraft=true;addCockpitInterior(g);addEngineEffects(g);
+ // Three-point retractable gear with articulated pivots, wheels and doors.
+ createAnimatedLandingGear(g);g.userData.fallbackAircraft=true;addCockpitInterior(g);addEngineEffects(g);
  // Distinct procedural silhouettes for the eight fictional SKYFORGE airframes.
  const variant=Math.max(0,Math.min(7,Number(state.selected)||0));
  const wingSpan=[1.18,1.02,.94,1.0,1.12,1.28,1.05,1.38][variant];
