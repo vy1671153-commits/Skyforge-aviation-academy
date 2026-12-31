@@ -29,5 +29,6 @@ jobs:
       - run: node --check cloud-multiplayer.js
       - run: node --check final-upgrade.js
       - run: node --check mission-visuals.js
+      - run: node --check hangar-aircraft-photos.js
       - run: node --check functions/index.js
       - run: npm test
