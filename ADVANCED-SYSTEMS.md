@@ -46,13 +46,17 @@ Paint finishes: original, arctic white, midnight blue, crimson and emerald.
 Wing markings: none, cyan, orange and white.
 The selected appearance is stored separately from the original game progress and appears in the hangar and simulator.
 
+## Adaptive graphics
+
+The 3D renderer samples frame rate over four-second windows. It lowers or raises render resolution and shadow quality through the low, medium, high and ultra levels when sustained performance crosses the adaptive thresholds. The renderer continues to use the existing frame-step limits to avoid large physics steps after a slow frame. This is a client-side visual optimisation; actual performance varies by device and browser.
+
 ## Global multiplayer combat
 
 The global lobby uses Firebase Anonymous Authentication and one shared presence collection. Joining multiplayer begins with mandatory training ATC communication, then places the pilot airborne at approximately 1,200 m in a separated spawn slot. Each player has a health bar and score panel visible only in multiplayer. Gun hits deal 12 health points and missiles deal 45. When health reaches zero, the defeated pilot's score is reset to zero, the opponent receives one point, and the aircraft respawns after five seconds. These are fictional arcade combat mechanics, not real weapons training or an authoritative competitive server.
 
 ## Automated tests
 
-`npm test` tests atmosphere trends, lift/drag coefficient behaviour, stall penalty, weather presets, crosswind drift, rain drag and finite integration telemetry. The current automated suite contains 53 passing tests. GitHub Actions also syntax-checks the JavaScript modules. Passing unit tests does not replace browser/device, mobile performance, Google OAuth or multiplayer integration testing.
+`npm test` tests atmosphere trends, lift/drag coefficient behaviour, stall penalty, weather presets, crosswind drift, rain drag and finite integration telemetry. The current automated suite contains 57 passing tests. GitHub Actions also syntax-checks the JavaScript modules. Passing unit tests does not replace browser/device, mobile performance, Google OAuth or multiplayer integration testing.
 
 ## Mandatory training ATC radio protocol
 
