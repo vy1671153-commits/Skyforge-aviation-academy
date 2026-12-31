@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { updateLateralPosition, classifyGroundContact, classifyLandingSafety, scoreTrainingHit, projectileProgress, groundBrakingRate, pitchCommand } from "../flight-systems.js";
+import { updateLateralPosition, classifyGroundContact, classifyLandingSafety, classifyImpact, scoreTrainingHit, projectileProgress, groundBrakingRate, pitchCommand } from "../flight-systems.js";
 
 test("runway-aligned aircraft keeps its centreline offset",()=>{
  const f={speed:180,heading:90,lateralOffset:0};
@@ -74,4 +74,14 @@ test("high-speed takeoff roll with gear retracted is a crash condition",()=>{
 });
 test("idle aircraft on the ground is not falsely classified as a crash",()=>{
  assert.equal(classifyGroundContact({hasTakenOff:false,alt:0,gear:false,speed:0,lateralOffset:0}),"ground");
+});
+
+test("rapid descent close to the ground is classified as terrain impact",()=>{
+ assert.equal(classifyImpact({hasTakenOff:true,alt:20,vertical:-14}),"terrain-impact");
+});
+test("normal approach descent is not classified as immediate terrain impact",()=>{
+ assert.equal(classifyImpact({hasTakenOff:true,alt:20,vertical:-6}),"clear");
+});
+test("high-altitude descent is not classified as terrain impact",()=>{
+ assert.equal(classifyImpact({hasTakenOff:true,alt:500,vertical:-30}),"airborne");
 });
