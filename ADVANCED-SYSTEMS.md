@@ -74,3 +74,17 @@ See `CLOUD-SETUP.md`. No service-account key belongs in the static website.
 ## Automated tests
 
 `npm test` tests atmosphere trends, lift/drag coefficient behaviour, stall penalty, weather presets, crosswind drift, rain drag and finite integration telemetry. Eight tests currently pass in the local Node run. GitHub Actions also syntax-checks the JavaScript modules. Passing unit tests does not replace browser/device, mobile performance, Google OAuth or multiplayer integration testing.
+
+## Mandatory training ATC radio protocol
+
+Every sortie begins in the pre-flight radio dialog. The pilot must transmit their callsign and the airport's verification codeword before start-up approval is issued. ATC then assigns a four-digit training squawk; the pilot must read back the start-up approval and squawk before taxi clearance can be requested. Taxi routing and hold-short instructions require a correct readback. Take-off and landing each require a separate clearance and runway readback. The ATC transcript remains visible after the flight deck opens.
+
+| Training airport | Verification codeword | Training squawk | Runway |
+|---|---|---:|---:|
+| Tezpur Training Field | ORBIT | 4271 | 09 |
+| Highland Ridge Airfield | SUMMIT | 3146 | 04 |
+| Coastal Point Airport | HORIZON | 5823 | 18 |
+| Desert Range Base | NOMAD | 6412 | 13 |
+| Aster Naval Training Deck | ANCHOR | 7354 | 09 |
+
+Microphone speech recognition accepts common spoken number forms where the browser supports the Web Speech API. The pilot can always type transmissions instead. This is scripted fictional training ATC, not an operational controller.
