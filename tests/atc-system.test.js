@@ -86,3 +86,14 @@ test("ATC requires the assigned squawk code in the start-up readback",()=>{
  processATCMessage(s,"SKYFORGE 01, start-up approved, squawk 4271");
  assert.equal(s.stage,"taxi-request");
 });
+
+test("ATC accepts spoken callsign, squawk digits and runway phraseology from speech recognition",()=>{
+ const state=createATCState();
+ processATCMessage(state,"SKYFORGE zero one, request start up clearance, codeword ORBIT");
+ assert.equal(state.stage,"startup-readback");
+ processATCMessage(state,"SKYFORGE zero one, start up approved, squawk four two seven one");
+ assert.equal(state.stage,"taxi-request");
+ processATCMessage(state,"SKYFORGE zero one, request taxi to runway zero niner");
+ const result=processATCMessage(state,"SKYFORGE zero one, taxi to runway zero niner via Alpha, hold short runway zero niner");
+ assert.equal(result.launch,true);
+});
