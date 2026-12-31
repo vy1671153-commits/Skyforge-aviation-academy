@@ -57,10 +57,3 @@ window.__skyforgeCloudPublishTelemetry=async telemetry=>{if(!ready()||!joined)re
 window.__skyforgeCloudPublishPose=async pose=>{if(!ready()||!joined)return;const now=Date.now();if(now-lastPosePublish<900)return;lastPosePublish=now;try{await ensureGuest();const clean={x:Number(pose.x)||0,y:Number(pose.y)||0,z:Number(pose.z)||0,heading:Number(pose.heading)||0,speed:Number(pose.speed)||0,altitude:Number(pose.altitude)||0,updatedAt:Date.now()};await publishPresence({pose:clean})}catch(e){setStatus("3D position sync error: "+e.message)}};
 window.__skyforgeCloudSubmitFlight=async payload=>{if(!ready())return;try{await ensureGuest();const id=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);await sdk.setDoc(sdk.doc(db,"flightSubmissions",user.uid,"records",id),{...payload,submittedAt:sdk.serverTimestamp()})}catch(e){setStatus("Cloud score upload failed: "+e.message)}};
 window.addEventListener("beforeunload",()=>{if(user&&joined&&db)sdk.deleteDoc(sdk.doc(db,"globalPilots",user.uid)).catch(()=>{})});
-export async function askSkyforgeTutor(messages){
- await ensureGuest();
- if(!functionsSdk)functionsSdk=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js");
- const call=functionsSdk.httpsCallable(functionsSdk.getFunctions(app),"skyforgeTutor");
- const result=await call({messages});
- return String(result.data?.answer||"The AI instructor returned no answer.");
-}
