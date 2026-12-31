@@ -28,3 +28,13 @@
 .control-pad h4:before{content:"";display:inline-block;width:4px;height:4px;background:var(--gold);border-radius:50%;box-shadow:0 0 7px var(--gold)}
 @media(max-width:900px){.flight-sidebar{max-height:none;overflow:visible}}
 @media(max-width:580px){.sf-camera-picker{top:7px;right:7px;padding:5px 6px;gap:4px}.sf-camera-picker label{font-size:6px}.sf-camera-picker select{max-width:145px;font-size:7px;padding:5px}.flight-sidebar{max-height:none}}
+
+
+/* Real-photo hangar hero: replaces the procedural geometric airport scene on the dashboard only. */
+.home-hero{background:#091725}
+.home-jet{left:42%;overflow:hidden;background:#0b1b29}
+.home-hangar-photo{display:block;width:100%;height:100%;object-fit:cover;object-position:center 42%;filter:saturate(.9) contrast(1.04)}
+.home-jet:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,19,31,.28),transparent 28%),linear-gradient(0deg,rgba(3,10,18,.72),transparent 35%);pointer-events:none}
+.home-photo-caption{position:absolute;z-index:2;left:16px;right:16px;bottom:13px;display:flex;justify-content:space-between;gap:8px;color:#e4edf4;font-size:8px;letter-spacing:1.3px;text-shadow:0 1px 5px #000}
+.home-photo-caption span{color:#a9bdcc;font-size:7px}
+@media(max-width:900px){.home-jet{left:0;opacity:1}.home-hangar-photo{object-position:center 40%}.home-photo-caption{font-size:7px}}
