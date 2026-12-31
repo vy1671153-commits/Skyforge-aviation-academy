@@ -113,10 +113,10 @@ function addAirportEnvironment(scene,night=false){
  for(const x of [-8.2,8.2])for(let i=0;i<32;i++){const z=58-i*5.2;add(new THREE.CylinderGeometry(.035,.055,.5,8),mat(0x667b88),x,-.2,z);add(new THREE.SphereGeometry(.105,8,8),new THREE.MeshBasicMaterial({color:night?0xffc46a:(i%2?0x5de4ef:0xf3f5df),toneMapped:false}),x,.08,z)}
  scene.add(group);return group;
 }
-function addNaturalAirportBackdrop(scene,night=false){
+function addNaturalAirportBackdrop(scene,night=false,quality="medium"){
  const group=new THREE.Group();group.name="sfNaturalBackdrop";
  // A continuous, gently rolling terrain mesh replaces the flat empty horizon.
- const verts=[],cols=[],indices=[],nx=64,nz=72;
+ const verts=[],cols=[],indices=[],low=quality==="low",high=quality==="high",nx=low?38:high?64:52,nz=low?42:high?72:58;
  for(let iz=0;iz<=nz;iz++)for(let ix=0;ix<=nx;ix++){
   const x=-150+ix*(300/nx),z=-220+iz*(360/nz);
   const side=Math.max(0,Math.min(1,(Math.abs(x)-10)/24));
@@ -132,7 +132,7 @@ function addNaturalAirportBackdrop(scene,night=false){
  const terrain=new THREE.Mesh(terrainGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide}));terrain.receiveShadow=true;group.add(terrain);
  // Layered foliage and tree trunks soften the airport perimeter.
  const bark=new THREE.MeshStandardMaterial({color:0x493a2b,roughness:1}),leafMats=[0x294a37,0x355c40,0x456b49].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
- for(let n=0;n<46;n++){
+ for(let n=0;n<(low?18:high?46:32);n++){
   const side=n%2?1:-1,x=side*(25+(n*17%58)),z=48-(n*23%220),height=2.4+(n*13%24)/10;
   const tree=new THREE.Group();tree.position.set(x,-.42,z);
   const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.2,height*.48,7),bark);trunk.position.y=height*.24;tree.add(trunk);
@@ -141,10 +141,10 @@ function addNaturalAirportBackdrop(scene,night=false){
  }
  // Soft volumetric-looking cloud sprites are generated locally; no extra downloads.
  if(typeof document!=="undefined"){
-  const c=document.createElement("canvas");c.width=256;c.height=128;const ctx=c.getContext("2d");
-  if(ctx){for(let n=0;n<18;n++){const x=30+(n*47%205),y=22+(n*29%76),r=18+(n*11%34),grad=ctx.createRadialGradient(x,y,2,x,y,r);grad.addColorStop(0,night?"rgba(105,130,164,.2)":"rgba(255,255,255,.68)");grad.addColorStop(1,"rgba(255,255,255,0)");ctx.fillStyle=grad;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+  const c=document.createElement("canvas");c.width=low?128:256;c.height=low?64:128;const ctx=c.getContext("2d");
+  if(ctx){for(let n=0;n<(low?9:18);n++){const x=20+(n*47%(c.width-30)),y=12+(n*29%(c.height-18)),r=low?12+(n*7%18):18+(n*11%34),grad=ctx.createRadialGradient(x,y,2,x,y,r);grad.addColorStop(0,night?"rgba(105,130,164,.2)":"rgba(255,255,255,.68)");grad.addColorStop(1,"rgba(255,255,255,0)");ctx.fillStyle=grad;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
    const tex=new THREE.CanvasTexture(c);tex.needsUpdate=true;
-   for(let n=0;n<13;n++){const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,opacity:night?.45:.78}));sprite.position.set(-110+(n*37%220),31+(n*7%18),-170+(n*31%220));sprite.scale.set(48+(n*13%35),19+(n*5%12),1);group.add(sprite)}
+   for(let n=0;n<(low?5:high?13:9);n++){const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,opacity:night?.45:.78}));sprite.position.set(-110+(n*37%220),31+(n*7%18),-170+(n*31%220));sprite.scale.set((low?34:48)+(n*13%35),(low?13:19)+(n*5%12),1);group.add(sprite)}
   }
  }
  scene.add(group);return group;
@@ -187,7 +187,7 @@ function createScene(host,opts={}){
  const runway=new THREE.Mesh(new THREE.PlaneGeometry(13,170),new THREE.MeshStandardMaterial({color:0x333b45,roughness:.95}));runway.rotation.x=-Math.PI/2;runway.position.set(0,-.47,-24);scene.add(runway);
  for(let i=0;i<15;i++){const mark=new THREE.Mesh(new THREE.PlaneGeometry(.35,4),new THREE.MeshBasicMaterial({color:opts.night?0xffd56b:0xdce5e8}));mark.rotation.x=-Math.PI/2;mark.position.set(0,-.44,48-i*10);scene.add(mark)}
  for(const x of [-7.3,7.3])for(let i=0;i<18;i++){const lamp=new THREE.Mesh(new THREE.SphereGeometry(.13,8,8),new THREE.MeshBasicMaterial({color:opts.night?0xffd46b:0x65dbea,toneMapped:false}));lamp.position.set(x,-.1,55-i*9);scene.add(lamp);if(opts.night){const l=new THREE.PointLight(0xffc76a,1.5,9);l.position.copy(lamp.position);scene.add(l)}}
- const naturalBackdrop=addNaturalAirportBackdrop(scene,!!opts.night);const airportDetails=addAirportEnvironment(scene,!!opts.night);const route=opts.route?addRouteMission(scene):null;
+ const naturalBackdrop=addNaturalAirportBackdrop(scene,!!opts.night,quality);const airportDetails=addAirportEnvironment(scene,!!opts.night);const route=opts.route?addRouteMission(scene):null;
  const jet=makeJet(opts.jetColor||0x9eafbd);scene.add(jet);
  const targets=[];if(opts.targets){for(let i=0;i<5;i++){const target=new THREE.Mesh(new THREE.IcosahedronGeometry(1.3,1),new THREE.MeshStandardMaterial({color:0xe18b53,emissive:0x411b0b}));target.position.set((i%2?1:-1)*(18+i*8),5,-65-i*28);scene.add(target);targets.push(target)}}
  let controls=null;if(!opts.follow&&OrbitControls){controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.autoRotate=true;controls.autoRotateSpeed=.5}
