@@ -66,10 +66,10 @@ function makeJet(color=0x9eafbd){
  g.userData.gearParts=gearParts;
  return g;
 }
-const REAL_AIRCRAFT_MODEL_URL="https://tevy.dev/models/stealth-fighter/v1/lod0.glb";
+const getAircraftModelUrl=()=> "https://tevy.dev/models/stealth-fighter/v1/"+(state.settings.graphics==="low"?"lod2":state.settings.graphics==="high"?"lod0":"lod1")+".glb";
 function loadRealAircraft(sim,baseColor=0x9eafbd){
  if(!sim||!GLTFLoader)return;
- if(!aircraftTemplatePromise){const loader=new GLTFLoader();aircraftTemplatePromise=loader.loadAsync(REAL_AIRCRAFT_MODEL_URL).then(g=>g.scene).catch(e=>{console.warn("SKYFORGE: CC0 fighter model unavailable; keeping fallback.",e);return null})}
+ if(!aircraftTemplatePromise){const loader=new GLTFLoader();aircraftTemplatePromise=loader.loadAsync(getAircraftModelUrl()).then(g=>g.scene).catch(e=>{console.warn("SKYFORGE: CC0 fighter model unavailable; keeping fallback.",e);return null})}
  aircraftTemplatePromise.then(template=>{
   if(!template||!sim.scene||!sim.jet||!sim.renderer?.domElement?.isConnected)return;
   const model=template.clone(true),bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3()),scale=5.8/(Math.max(size.x,size.z)||1);
@@ -106,7 +106,7 @@ function createScene(host,opts={}){
  if(!host)return;
  try{const scene=new THREE.Scene();scene.background=new THREE.Color(opts.night?0x030914:opts.sky?0x173b58:0x091827);scene.fog=new THREE.Fog(opts.night?0x030914:0x091827,35,170);
  const camera=new THREE.PerspectiveCamera(55,1,.1,500);camera.position.set(opts.follow?0:8,opts.follow?4:6,opts.follow?10:11);
- const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"low-power"});renderer.setPixelRatio(Math.min(devicePixelRatio||1,opts.low?1:1.75));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;host.appendChild(renderer.domElement);
+ const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"low-power"});const quality=opts.low?"low":(state.settings.graphics||"medium");renderer.setPixelRatio(Math.min(devicePixelRatio||1,quality==="low"?1:quality==="high"?2:1.5));renderer.shadowMap.enabled=quality!=="low";renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;host.appendChild(renderer.domElement);
  scene.add(new THREE.HemisphereLight(opts.night?0x24334d:0xc6e7ff,0x263342,opts.night?.55:1.8));
  const sun=new THREE.DirectionalLight(opts.night?0x6d88c4:0xffffff,opts.night?.35:2.5);sun.position.set(-15,25,12);scene.add(sun);
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshStandardMaterial({color:opts.night?0x07111c:0x263c38,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.5;scene.add(ground);
