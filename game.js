@@ -21,6 +21,7 @@ if (THREE) {
   catch(error){console.warn("SKYFORGE: model loader unavailable; using fallback aircraft.",error)}
 }
 import { stepAdvancedFlight } from "./advanced-flight.js";
+import { createFrameStepper } from "./frame-pacing.js";
 
 const $ = (s, root=document) => root.querySelector(s);
 const $$ = (s, root=document) => [...root.querySelectorAll(s)];
@@ -214,7 +215,7 @@ function createScene(host,opts={}){
  if(!host)return;
  try{const scene=new THREE.Scene();scene.background=new THREE.Color(opts.night?0x030914:opts.sky?0x173b58:0x091827);scene.fog=new THREE.Fog(opts.night?0x030914:0x091827,35,170);
  const camera=new THREE.PerspectiveCamera(55,1,.1,500);camera.position.set(opts.follow?0:8,opts.follow?4:6,opts.follow?10:11);
- const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"low-power"});const quality=opts.low?"low":(state.settings.graphics||"medium");renderer.setPixelRatio(Math.min(devicePixelRatio||1,quality==="low"?1:quality==="high"?2:1.5));renderer.shadowMap.enabled=quality!=="low";renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;host.appendChild(renderer.domElement);
+ const quality=opts.low?"low":(state.settings.graphics||"medium");const renderer=new THREE.WebGLRenderer({antialias:quality!=="low",alpha:false,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio||1,quality==="low"?.85:quality==="high"?1.5:1.25));renderer.shadowMap.enabled=quality!=="low";renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;host.appendChild(renderer.domElement);
  scene.add(new THREE.HemisphereLight(opts.night?0x24334d:0xc6e7ff,0x263342,opts.night?.55:1.8));
  const sun=new THREE.DirectionalLight(opts.night?0x6d88c4:0xffffff,opts.night?.35:2.5);sun.position.set(-15,25,12);sun.castShadow=quality!=="low";sun.shadow.mapSize.set(quality==="high"?2048:1024,quality==="high"?2048:1024);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;sun.shadow.camera.far=220;scene.add(sun);
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshStandardMaterial({color:opts.night?0x07111c:0x263c38,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.5;scene.add(ground);
@@ -227,9 +228,9 @@ function createScene(host,opts={}){
  const targets=[];if(opts.targets){for(let i=0;i<5;i++){const target=new THREE.Mesh(new THREE.IcosahedronGeometry(1.3,1),new THREE.MeshStandardMaterial({color:0xe18b53,emissive:0x411b0b}));target.position.set((i%2?1:-1)*(18+i*8),5,-65-i*28);scene.add(target);targets.push(target)}}
  let controls=null;if(!opts.follow&&OrbitControls){controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.autoRotate=true;controls.autoRotateSpeed=.5}
  let w=host.clientWidth,h=host.clientHeight;const resize=()=>{w=Math.max(host.clientWidth,1);h=Math.max(host.clientHeight,1);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)};const ro=typeof ResizeObserver!=="undefined"?new ResizeObserver(resize):null;if(ro)ro.observe(host);else window.addEventListener("resize",resize);resize();
- let disposed=false,raf;function loop(){if(disposed)return;raf=requestAnimationFrame(loop);if(controls)controls.update();renderer.render(scene,camera)}loop();
+ let disposed=false,raf,frameCallback=null,lastFrameTime=performance.now();function loop(now){if(disposed)return;raf=requestAnimationFrame(loop);const frameDt=Math.min(Math.max((now-lastFrameTime)/1000,0),.05);lastFrameTime=now;if(frameCallback)frameCallback(frameDt,now);if(controls)controls.update();renderer.render(scene,camera)}raf=requestAnimationFrame(loop);
  const cleanup=()=>{disposed=true;cancelAnimationFrame(raf);ro?.disconnect();if(!ro)window.removeEventListener("resize",resize);controls?.dispose();renderer.dispose();host.replaceChildren()};
- return {scene,camera,renderer,jet,targets,runwayGroup,naturalBackdrop,airportDetails,route,cleanup};
+ return {scene,camera,renderer,jet,targets,runwayGroup,naturalBackdrop,airportDetails,route,setFrameCallback(callback){frameCallback=typeof callback==="function"?callback:null},cleanup};
  }catch(error){console.warn("SKYFORGE 3D unavailable; continuing in safe 2D mode.",error);host.innerHTML="<div class='sf-webgl-fallback'><div>3D GRAPHICS UNAVAILABLE</div><p>SKYFORGE will continue without the 3D preview. Try Low graphics or a browser with WebGL enabled.</p></div>";return null}
 }
 function applySceneryPreset(scene,type){
@@ -355,7 +356,7 @@ function bindFlightControls(){
  window.onkeydown=e=>{keys[e.key.toLowerCase()]=true;if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(e.key.toLowerCase()))e.preventDefault();if(e.key==="Escape")pauseFlight();if(flight?.mode==="airstrike"&&e.key===" ")fireTrainingAmmo("gun");if(flight?.mode==="airstrike"&&e.key.toLowerCase()==="r")fireTrainingAmmo("missile")};
  window.onkeyup=e=>{keys[e.key.toLowerCase()]=false};
 }
-function updateFlightCamera(){
+function updateFlightCamera(dt=1/60){
  if(!flight||!sim?.camera||!sim?.jet)return;
  const j=sim.jet,mode=flight.cameraMode||"cockpit",local=(x,y,z)=>j.localToWorld(new THREE.Vector3(x,y,z));let eye,target;
  // Local +Z is the fighter nose. Each view now has an explicit forward direction.
@@ -366,16 +367,16 @@ function updateFlightCamera(){
  else if(mode==="front"||mode==="forward"){eye=local(0,1.15,4.1);target=local(0,.95,45)}
  else if(mode==="nose"){eye=local(0,2.2,13);target=local(0,.05,0)}
  else{eye=local(0,2.2,13);target=local(0,.05,0)}
- sim.camera.position.lerp(eye,.3);sim.camera.up.set(0,1,0).applyQuaternion(j.quaternion);sim.camera.lookAt(target);
+ const cameraBlend=1-Math.exp(-18*Math.max(0,dt));sim.camera.position.lerp(eye,cameraBlend);sim.camera.up.set(0,1,0).applyQuaternion(j.quaternion);sim.camera.lookAt(target);
 }
-function runFlightLoop(){cancelAnimationFrame(simRAF);let last=performance.now();function frame(now){simRAF=requestAnimationFrame(frame);if(!flight||flight.paused||!sim)return;const dt=Math.min((now-last)/1000,.05);last=now;stepFlight(dt);const groundTravel=flight.speed*dt*.012;
+function runFlightLoop(){cancelAnimationFrame(simRAF);if(!sim?.setFrameCallback)return;const advancePhysics=createFrameStepper(stepFlight,{fixedStep:1/60,maxFrameDelta:.05,maxSteps:4});sim.setFrameCallback((dt)=>{if(!flight||flight.paused)return;advancePhysics(dt);if(!flight||!sim)return;const groundTravel=flight.speed*dt*.012;
  if(groundTravel>0){
   if(sim.runwayGroup){sim.runwayGroup.position.z+=groundTravel;if(sim.runwayGroup.position.z>85)sim.runwayGroup.position.z-=170}
   if(sim.airportDetails){sim.airportDetails.position.z+=groundTravel;if(sim.airportDetails.position.z>85)sim.airportDetails.position.z-=170}
   if(sim.naturalBackdrop){sim.naturalBackdrop.position.z+=groundTravel*.35;if(sim.naturalBackdrop.position.z>140)sim.naturalBackdrop.position.z-=360}
  }
  if(sim.route&&flight.mode==="route"){for(const gate of sim.route.markers){if(gate.visible){gate.position.z+=flight.speed*dt*.035;if(gate.position.z>7){gate.visible=false;sim.route.passed++;flight.score+=150;toast("Navigation gate "+sim.route.passed+"/3 passed · +150 score")}}}sim.route.destination.position.z+=flight.speed*dt*.035}
- updateFlightCamera();renderTelemetry();}simRAF=requestAnimationFrame(frame)}
+ updateFlightCamera(dt);renderTelemetry();});}
 function stepFlight(dt){
  const f=flight;if(!f.engine)f.throttle=Math.max(0,f.throttle-dt*.12);
  const k=held, key=(name)=>!!keys[name];
