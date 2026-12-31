@@ -22,7 +22,7 @@ if (THREE) {
 }
 import { stepAdvancedFlight, MAX_FLIGHT_ALTITUDE_M } from "./advanced-flight.js";
 import { createFrameStepper } from "./frame-pacing.js";
-import { updateLateralPosition, classifyLandingSafety, scoreTrainingHit, groundBrakingRate, pitchCommand } from "./flight-systems.js";
+import { updateLateralPosition, classifyLandingSafety, classifyImpact, scoreTrainingHit, groundBrakingRate, pitchCommand } from "./flight-systems.js";
 import { assessMission, MISSIONS, AIRCRAFT_PROFILES, AIRPORTS, nextAdaptiveQuality } from "./advanced-systems.js";
 import { multiplayerSpawn, isMultiplayerHit, applyMultiplayerDamage, multiplayerScoreAfterResult } from "./multiplayer-combat.js";
 
@@ -769,7 +769,7 @@ function stepFlight(dt){
  if(updateGroundState(dt))return;
 }
 function updateGroundState(dt){
- const f=flight;if(!f)return true;const runwayHeading={tezu:90,highland:40,coast:180,desert:130,carrier:90}[localStorage.getItem("skyforge-selected-airport")||"tezu"]||90;updateLateralPosition(f,dt,runwayHeading);if(sim?.jet)sim.jet.position.x=f.lateralOffset||0;
+ const f=flight;if(!f)return true;if(classifyImpact(f)==="terrain-impact"){crashFlight("TERRAIN IMPACT — EXCESSIVE DESCENT RATE CLOSE TO THE GROUND");return true}const runwayHeading={tezu:90,highland:40,coast:180,desert:130,carrier:90}[localStorage.getItem("skyforge-selected-airport")||"tezu"]||90;updateLateralPosition(f,dt,runwayHeading);if(sim?.jet)sim.jet.position.x=f.lateralOffset||0;
  const airportId=localStorage.getItem("skyforge-selected-airport")||"tezu";const maxTouchdownSpeed=airportId==="carrier"?320:Math.max(240,(Number(f.aircraftProfile?.stallKmh)||175)*1.65);const contact=classifyLandingSafety(f,{runwayHalfWidth:airportId==="carrier"?14:6.5,landingClearance:!!window.__skyforgeATCState?.landingClearance,maxTouchdownSpeed,maxSinkRate:8,runwayHeading,maxHeadingError:airportId==="carrier"?8:25});
  if(contact==="gear-up"){crashFlight("LANDING GEAR RETRACTED AT TOUCHDOWN");return true}
  if(contact==="off-runway"){crashFlight("AIRCRAFT TOUCHED DOWN OUTSIDE THE RUNWAY");return true}
