@@ -374,7 +374,7 @@ function settings(){
  document.body.appendChild(el);$("#graphics").value=state.settings.graphics;$("#units").value=state.settings.units
 }
 let sim=null,flight=null,keys={},flightLoop=0,simRAF=0,held={},joystick={x:0,y:0};
-window.__skyforgeGetFlightState=()=>flight?({...flight,atc:{...(window.__skyforgeATCState||{})}}):null;
+window.__skyforgeGetFlightState=()=>flight?({...flight,worldX:Number(flight.worldX)||0,worldY:2+(Number(flight.alt)||0)*.003,worldZ:Number(flight.worldZ)||0,atc:{...(window.__skyforgeATCState||{})}}):null;
 const controlNames=["PITCH UP","PITCH DOWN","ROLL LEFT","ROLL RIGHT","YAW LEFT","YAW RIGHT","THROTTLE +","THROTTLE −","AIRBRAKE","GEAR","FLAPS","BRAKES","ENGINE","CAMERA","INSTRUMENTS","AUTOPILOT","TRIM +","TRIM −","PAUSE","MISSION"];
 function flightStart(mode){if(!localStorage.getItem("skyforge-device-mode-v1")){screen('<div class="screen"><div class="eyebrow">PRE-FLIGHT TUTORIAL / DEVICE SETUP</div><h2>CHOOSE YOUR <em>CONTROLS.</em></h2><p class="muted">Before the sortie starts, tell SKYFORGE which device you are using. Laptop users can fly with keyboard keys; mobile and tablet users keep the touchscreen joystick and buttons.</p><div class="grid two-col" style="margin-top:22px"><button class="panel" id="sfChooseLaptop"><h3>LAPTOP / COMPUTER</h3><p class="muted">Use W, A, S, D, Q, E and system shortcut keys. A compact key guide appears in flight.</p></button><button class="panel" id="sfChooseTouch"><h3>MOBILE / TABLET</h3><p class="muted">Use the virtual joystick, throttle slider and touch control buttons.</p></button></div><p class="muted">Your selection is saved on this device.</p></div>');$("#sfChooseLaptop").onclick=()=>{localStorage.setItem("skyforge-device-mode-v1","laptop");flightStart(mode)};$("#sfChooseTouch").onclick=()=>{localStorage.setItem("skyforge-device-mode-v1","touch");flightStart(mode)};return}disposeScenes();flight={mode,alt:0,speed:0,hasTakenOff:false,phase:"TAKE-OFF",heading:90,pitch:0,roll:0,yaw:0,throttle:0,gear:true,flaps:1,brake:false,engine:true,paused:false,fuel:100,vertical:0,score:0,time:0,landed:false,targets:0,trim:0,external:false,cameraFollow:true,cameraMode:"cockpit",lateralOffset:0,nextGunAt:0,nextMissileAt:0,physicsMode:localStorage.getItem("skyforge-physics-mode")||"classic",weather:localStorage.getItem("skyforge-weather")||"calm",scenery:localStorage.getItem("skyforge-scenery")||"standard",flightPathAngle:0};renderFlight()}
 window.__skyforgeStartFlight=flightStart;
@@ -443,6 +443,20 @@ function updateFlightCamera(dt=1/60){
  else{eye=local(0,2.2,13);target=local(0,.05,0)}
  const cameraBlend=1-Math.exp(-18*Math.max(0,dt));sim.camera.position.lerp(eye,cameraBlend);sim.camera.up.set(0,1,0).applyQuaternion(j.quaternion);sim.camera.lookAt(target);
 }
+function updateRemotePilots(){
+ if(!sim?.scene)return;
+ if(!sim.remotePilots)sim.remotePilots=new Map();
+ const peers=window.__skyforgeRemotePilots||[],active=new Set();
+ for(const peer of peers){
+  const pose=peer.pose;if(!pose||Date.now()-Number(pose.updatedAt||0)>7000)continue;
+  active.add(peer.id);let aircraft=sim.remotePilots.get(peer.id);
+  if(!aircraft){aircraft=makeJet(0x4aa7bb);aircraft.scale.setScalar(.52);aircraft.userData.remotePilot=true;sim.scene.add(aircraft);sim.remotePilots.set(peer.id,aircraft)}
+  aircraft.visible=true;aircraft.position.set(Number(pose.x)||0,Number(pose.y)||2,(Number(pose.z)||0)+6);
+  aircraft.rotation.y=Math.PI+(Number(pose.heading)||0)*Math.PI/180*.1;
+  aircraft.rotation.z=0;
+ }
+ for(const [id,aircraft] of sim.remotePilots){if(!active.has(id)){sim.scene.remove(aircraft);sim.remotePilots.delete(id)}}
+}
 function runFlightLoop(){cancelAnimationFrame(simRAF);if(!sim?.setFrameCallback)return;const advancePhysics=createFrameStepper(dt=>{if(flight&&!flight.paused)stepFlight(dt)},{fixedStep:1/60,maxFrameDelta:.05,maxSteps:4});sim.setFrameCallback((dt)=>{if(!flight||flight.paused)return;advancePhysics(dt);if(!flight||!sim)return;const groundTravel=flight.speed*dt*.012;
  if(groundTravel>0){
   if(sim.runwayGroup){sim.runwayGroup.position.z+=groundTravel;if(sim.runwayGroup.position.z>85)sim.runwayGroup.position.z-=170}
@@ -450,7 +464,7 @@ function runFlightLoop(){cancelAnimationFrame(simRAF);if(!sim?.setFrameCallback)
   if(sim.naturalBackdrop){sim.naturalBackdrop.position.z+=groundTravel*.35;if(sim.naturalBackdrop.position.z>140)sim.naturalBackdrop.position.z-=360}
  }
  if(sim.route&&flight.mode==="route"){for(const gate of sim.route.markers){if(gate.visible){gate.position.z+=flight.speed*dt*.035;if(gate.position.z>7){gate.visible=false;sim.route.passed++;flight.score+=150;toast("Navigation gate "+sim.route.passed+"/3 passed · +150 score")}}}sim.route.destination.position.z+=flight.speed*dt*.035}
- if(flight.mode==="airstrike"&&(keys[" "]||held.practiceGun)&&flight.time>=(flight.nextGunAt||0)){fireTrainingAmmo("gun");flight.nextGunAt=flight.time+.14}updateTrainingVisuals(dt);updateEngineEffects();updateFlightCamera(dt);renderTelemetry();});}
+ if(flight.mode==="airstrike"&&(keys[" "]||held.practiceGun)&&flight.time>=(flight.nextGunAt||0)){fireTrainingAmmo("gun");flight.nextGunAt=flight.time+.14}updateTrainingVisuals(dt);updateEngineEffects();updateFlightCamera(dt);updateRemotePilots();window.__skyforgeCloudPublishPose?.({x:flight.worldX||0,y:2+(flight.alt||0)*.003,z:flight.worldZ||0,heading:flight.heading,speed:flight.speed,altitude:flight.alt});renderTelemetry();});}
 function stepFlight(dt){
  const f=flight;if(!f.engine)f.throttle=Math.max(0,f.throttle-dt*.12);
  const k=held, key=(name)=>!!keys[name];
@@ -461,7 +475,7 @@ function stepFlight(dt){
  if(!f.autopilot){if(f.physicsMode!=="advanced"){f.pitch=THREE.MathUtils.clamp(f.pitch+pitchInput*dt*32,-35,35);f.roll=THREE.MathUtils.clamp(f.roll+rollInput*dt*55,-65,65)}f.yaw+=yawInput*dt*25}
  else{f.pitch*=.97;f.roll*=.97}
  if(sim?.jet)updateGearVisuals(sim.jet,f);
- if(f.physicsMode==="advanced"){if(key("shift"))f.throttle=Math.min(1,f.throttle+dt*.3);if(key("control"))f.throttle=Math.max(0,f.throttle-dt*.3);stepAdvancedFlight(f,dt,{pitchInput:f.autopilot?0:pitchInput,rollInput:f.autopilot?0:rollInput,yawInput:f.autopilot?0:yawInput,sim,takeoffAllowed:!!window.__skyforgeATCState?.takeoffClearance});if(updateGroundState(dt))return;return}
+ if(f.physicsMode==="advanced"){if(key("shift"))f.throttle=Math.min(1,f.throttle+dt*.3);if(key("control"))f.throttle=Math.max(0,f.throttle-dt*.3);stepAdvancedFlight(f,dt,{pitchInput:f.autopilot?0:pitchInput,rollInput:f.autopilot?0:rollInput,yawInput:f.autopilot?0:yawInput,sim,takeoffAllowed:!!window.__skyforgeATCState?.takeoffClearance});{const h=f.heading*Math.PI/180,ds=(f.speed/3.6)*dt*.05;f.worldX=(f.worldX||0)+Math.sin(h)*ds;f.worldZ=(f.worldZ||0)+Math.cos(h)*ds}updateRemotePilots();if(updateGroundState(dt))return;return}
  if(key("shift"))f.throttle=Math.min(1,f.throttle+dt*.3);if(key("control"))f.throttle=Math.max(0,f.throttle-dt*.3);
  const speedTarget=f.engine?f.throttle*760:0;const drag=f.airbrake?.8:1;f.speed+=(speedTarget*drag-f.speed)*dt*.22;if(f.brake&&f.alt<3)f.speed=Math.max(0,f.speed-dt*95);
  const lift=Math.max(0,(f.speed-110)/300)*Math.max(.15,Math.cos(f.pitch*Math.PI/180));
@@ -469,7 +483,7 @@ function stepFlight(dt){
  else f.vertical=(f.pitch/35)*Math.max(0,f.speed/90)*1.7+(lift-.7)*2.0;
  if(f.speed<110&&f.alt>.01)f.vertical=Math.min(f.vertical,-2.5);
  f.alt=Math.max(0,f.alt+f.vertical*dt*5);if(f.alt>15)f.hasTakenOff=true;if(f.hasTakenOff&&f.alt<5)f.phase="LANDING";else if(f.hasTakenOff)f.phase="AIRBORNE";
- f.heading=(f.heading+f.roll*dt*.38+f.yaw*dt+360)%360;
+ f.heading=(f.heading+f.roll*dt*.38+f.yaw*dt+360)%360;{const h=f.heading*Math.PI/180,ds=(f.speed/3.6)*dt*.05;f.worldX=(f.worldX||0)+Math.sin(h)*ds;f.worldZ=(f.worldZ||0)+Math.cos(h)*ds}
  f.fuel=Math.max(0,f.fuel-dt*(.012+f.throttle*.045));
  f.time+=dt;f.score+=dt*(f.speed>170?1:0);
  
