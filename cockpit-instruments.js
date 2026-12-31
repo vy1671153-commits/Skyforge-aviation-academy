@@ -15,7 +15,7 @@ export function getCockpitMetrics(f={}){
 }
 function horizon(canvas,pitch,roll){
  const ctx=canvas.getContext("2d");if(!ctx)return;
- const dpr=Math.min(window.devicePixelRatio||1,2),size=180;canvas.width=size*dpr;canvas.height=size*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,size,size);
+ const dpr=Math.min(window.devicePixelRatio||1,2),size=180;if(canvas.width!==size*dpr||canvas.height!==size*dpr){canvas.width=size*dpr;canvas.height=size*dpr}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,size,size);
  const cx=90,cy=90,r=82;ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.clip();ctx.translate(cx,cy);ctx.rotate(-roll*Math.PI/180);ctx.translate(0,pitch*2.15);
  ctx.fillStyle="#287ba2";ctx.fillRect(-180,-180,360,180);ctx.fillStyle="#8b5d37";ctx.fillRect(-180,0,360,180);ctx.strokeStyle="#eaf7ff";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-180,0);ctx.lineTo(180,0);ctx.stroke();
  for(let deg=-30;deg<=30;deg+=10){if(!deg)continue;const y=deg*2.15;ctx.beginPath();ctx.moveTo(-18,y);ctx.lineTo(18,y);ctx.stroke();ctx.fillStyle="#fff";ctx.font="8px sans-serif";ctx.fillText(String(Math.abs(deg)),22,y+3);ctx.fillText(String(Math.abs(deg)),-32,y+3)}
@@ -28,8 +28,9 @@ function makePanel(){
  panel.addEventListener("click",e=>{const b=e.target.closest("[data-cockpit-command]");if(!b)return;const target=document.querySelector('[data-system="'+b.dataset.cockpitCommand+'"]');if(target)target.click()});
  return panel;
 }
-function updatePanel(panel){
+function updatePanel(panel,now=performance.now()){
  if(!panel.isConnected)return;
+ const last=Number(panel.dataset.lastPaint||0);if(now-last<33){requestAnimationFrame(t=>updatePanel(panel,t));return}panel.dataset.lastPaint=String(now);
  const f=window.__skyforgeGetFlightState?.();if(!f)return;
  const m=getCockpitMetrics(f),put=(name,value)=>{const el=panel.querySelector('[data-cockpit="'+name+'"]');if(el)el.textContent=value};
  for(const [key,value] of Object.entries(m))if(!["warnings"].includes(key))put(key,value);
@@ -40,7 +41,7 @@ function updatePanel(panel){
  const engineBar=panel.querySelector('[data-cockpit-bar="engine"]');if(engineBar)engineBar.style.width=Math.min(100,m.rpm/100)+"%";
  const canvas=panel.querySelector("canvas");if(canvas)horizon(canvas,Number(f.pitch)||0,Number(f.roll)||0);
  const buttons=panel.querySelectorAll("[data-cockpit-command]");buttons.forEach(b=>{const key=b.dataset.cockpitCommand;b.classList.toggle("active",key==="gear"?!!f.gear:key==="engine"?!!f.engine:key==="autopilot"?!!f.autopilot:key==="airbrake"?!!f.airbrake:key==="brakes"?!!f.brake:false)});
- requestAnimationFrame(()=>updatePanel(panel));
+ requestAnimationFrame(t=>updatePanel(panel,t));
 }
 function mount(){
  const sidebar=document.querySelector(".flight-sidebar");if(!sidebar||sidebar.querySelector(".sf-cockpit-panel"))return;

@@ -1,6 +1,6 @@
 # SKYFORGE cloud multiplayer setup
 
-SKYFORGE's cloud layer is optional. The offline academy, hangar and flight simulator remain available without Firebase. Firebase is used for anonymous guest identity, the shared pilot lobby, synchronized aircraft positions and the leaderboard. Firebase Hosting is not used; the site is deployed with GitHub Pages.
+SKYFORGE's cloud layer is optional. The offline academy, hangar and flight simulator remain available without Firebase. Firebase is used for anonymous guest identity, the shared pilot lobby, synchronized aircraft positions, multiplayer health and combat events, and the leaderboard. Firebase Hosting is not used; the site is deployed with GitHub Pages.
 
 ## Configure Firebase guest access and Firestore
 
@@ -25,9 +25,9 @@ Never place Firebase Admin service-account keys in the website. The Admin SDK is
 
 ## Shared 3D global lobby
 
-All players join the same global lobby; there are no room codes. Firebase Anonymous Authentication identifies each guest. Presence and bounded aircraft pose data are synchronized through Firestore. The game renders remote pilot aircraft in the local 3D scene and expires stale remote positions. Position updates are rate-limited by the client and validated by Firestore rules.
+All players join the same global lobby; there are no room codes. Firebase Anonymous Authentication identifies each guest. Presence and bounded aircraft pose data are synchronized through Firestore. The game renders remote pilot aircraft in the local 3D scene and expires stale remote positions. Each player is assigned a free spawn slot around the training area and starts airborne at approximately 1,200 m game altitude. Players are separated by several hundred metres. Position, health, score, gun/missile events and match results synchronize through Firestore. Multiplayer displays each player's health and score only while in the multiplayer flight mode. Gun hits inflict 12 damage; missile hits inflict 45 damage. At zero health, the defeated player's score resets to zero and the attacker receives one point; the defeated aircraft respawns after five seconds. Firestore rules validate the shape and numeric bounds of multiplayer data.
 
-This is a shared visual game world, not an authoritative multiplayer flight server. Clients still simulate their own aircraft locally; network latency, client manipulation, and differing frame rates can cause visual discrepancies. It must not be treated as real-time operational aviation software.
+This is an arcade-style shared visual combat world, not an authoritative multiplayer flight server. Clients still simulate their own aircraft and hit validation locally; network latency, client manipulation, and differing frame rates can cause discrepancies or score manipulation. It is not a secure competitive anti-cheat system and must not be treated as real-time operational aviation software.
 
 ## Leaderboard trust model
 
@@ -40,3 +40,22 @@ The Firebase web config is a client identifier, not an Admin secret. Restrict AP
 ## Feedback and developer review
 
 The dashboard feedback form opens a pre-filled GitHub issue. The player must submit the issue on GitHub; it is not sent as an email. Developer review uses GitHub account permissions. A password embedded in public JavaScript is not a secure access-control mechanism.
+
+
+## Protected developer account administration
+
+The developer panel uses a Firebase callable Cloud Function. It does not put the developer password in public JavaScript or Firestore. The function requires a signed-in Firebase user, compares the supplied password on the server, rate-limits failed attempts, lists Firebase Authentication accounts, and can delete a selected account plus its lobby, leaderboard and recorded cloud-flight documents. The active developer session cannot delete itself through this panel.
+
+Before using this panel, set the password as a Firebase Functions secret from a trusted terminal (do not commit it to the repository or paste it into a source file):
+
+```bash
+firebase functions:secrets:set SKYFORGE_DEV_PASSWORD
+```
+
+Then deploy the functions:
+
+```bash
+firebase deploy --only functions
+```
+
+The website's Firebase project must have Anonymous Authentication enabled. The panel lists Firebase Authentication accounts, not profiles stored only in a visitor's browser. Local pilot saves on another device cannot be remotely inspected or erased by this cloud account tool.

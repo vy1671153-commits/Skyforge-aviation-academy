@@ -14,11 +14,29 @@ service cloud.firestore {
         && p.aircraftIndex is int && p.aircraftIndex >= 0 && p.aircraftIndex <= 7
         && p.updatedAt is number;
     }
+    function validCombatEvent(e) {
+      return e is map && e.keys().hasOnly(['id','kind','origin','heading','at'])
+        && e.id is string && e.kind in ['gun','missile']
+        && e.origin is map && e.origin.keys().hasOnly(['x','z'])
+        && e.origin.x is number && e.origin.x >= -5000 && e.origin.x <= 5000
+        && e.origin.z is number && e.origin.z >= -5000 && e.origin.z <= 5000
+        && e.heading is number && e.heading >= 0 && e.heading < 360
+        && e.at is number;
+    }
+    function validCombatResult(r) {
+      return r is map && r.keys().hasOnly(['id','winnerUid','loserUid','at'])
+        && r.id is string && r.winnerUid is string && r.loserUid is string && r.at is number;
+    }
     match /globalPilots/{uid} {
       allow read: if signedIn();
       allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['displayName','rank','online','updatedAt','telemetry','pose'])
-        && (!('pose' in request.resource.data) || validPose(request.resource.data.pose));
+        && request.resource.data.keys().hasOnly(['displayName','rank','online','updatedAt','telemetry','pose','health','score','spawnSlot','combatEvent','combatResult'])
+        && (!('pose' in request.resource.data) || validPose(request.resource.data.pose))
+        && (!('health' in request.resource.data) || (request.resource.data.health is number && request.resource.data.health >= 0 && request.resource.data.health <= 100))
+        && (!('score' in request.resource.data) || (request.resource.data.score is number && request.resource.data.score >= 0 && request.resource.data.score <= 10000))
+        && (!('spawnSlot' in request.resource.data) || (request.resource.data.spawnSlot is int && request.resource.data.spawnSlot >= 0 && request.resource.data.spawnSlot < 12))
+        && (!('combatEvent' in request.resource.data) || validCombatEvent(request.resource.data.combatEvent))
+        && (!('combatResult' in request.resource.data) || validCombatResult(request.resource.data.combatResult));
       allow delete: if signedIn() && request.auth.uid == uid;
     }
     match /flightSubmissions/{uid}/records/{recordId} {

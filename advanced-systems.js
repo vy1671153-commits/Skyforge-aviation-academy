@@ -20,7 +20,7 @@ export const AIRCRAFT_PROFILES = Object.freeze([
 export const MISSIONS = Object.freeze([
  {id:"emergency",title:"Emergency Landing",airport:"tezu",brief:"Manage a simulated engine-power loss, preserve airspeed, select a reachable runway and complete a controlled landing.",objectives:["Maintain controllable airspeed","Declare MAYDAY to training ATC","Reach the runway with gear down","Stop within the runway"],difficulty:"Advanced"},
  {id:"mountain",title:"Mountain Flying",airport:"highland",brief:"Navigate a mountain basin while maintaining terrain clearance and controlled turns.",objectives:["Follow the valley waypoint","Maintain terrain separation","Avoid steep-bank manoeuvres","Reach the highland airfield"],difficulty:"Advanced"},
- {id:"aerobatics",title:"Aerobatics Training",airport:"coast",brief:"Practise coordinated turns, a loop-shaped energy profile and recovery to level flight. This is a fictional game exercise.",objectives:["Complete a 360° coordinated turn","Keep bank within the training limit","Recover to level flight","Return to the coastal field"],difficulty:"Intermediate"},
+ {id:"aerobatics",title:"Aerobatics Training",airport:"coast",brief:"Practise a coordinated 360° turn, manage altitude and bank angle, and recover to level flight before returning to the coastal field. This is a fictional game exercise.",objectives:["Complete a 360° coordinated turn","Keep bank within the training limit","Recover to level flight","Return to the coastal field"],difficulty:"Intermediate"},
  {id:"carrier",title:"Carrier Landing Challenge",airport:"carrier",brief:"Line up with a short fictional carrier deck, manage speed and sink rate, and make a centred touchdown.",objectives:["Establish the approach heading","Deploy landing gear","Keep descent rate controlled","Touch down within the deck zone"],difficulty:"Expert"}
 ]);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -41,7 +41,7 @@ export function navigationSolution(f={},airport=AIRPORTS[0]){
 export function createReplayBuffer(limit=1800){return {limit,samples:[]};}
 export function recordFlightSample(buffer,f={},timestamp=0){
  const n=v=>Number.isFinite(Number(v))?Number(v):0;
- const s={t:n(timestamp),speed:n(f.speed),altitude:n(f.alt),heading:n(f.heading),verticalSpeed:n(f.vertical),pitch:n(f.pitch),roll:n(f.roll),throttle:n(f.throttle),fuel:n(f.fuel),gear:!!f.gear,flaps:n(f.flaps),gForce:n(f.gForce??1),phase:String(f.phase||"GROUND")};
+ const s={t:n(timestamp),speed:n(f.speed),altitude:n(f.alt),heading:n(f.heading),verticalSpeed:n(f.vertical),pitch:n(f.pitch),roll:n(f.roll),throttle:n(f.throttle),fuel:n(f.fuel),gear:!!f.gear,flaps:n(f.flaps),gForce:n(f.gForce??1),worldX:n(f.worldX),worldZ:n(f.worldZ),phase:String(f.phase||"GROUND")};
  buffer.samples.push(s);if(buffer.samples.length>buffer.limit)buffer.samples.splice(0,buffer.samples.length-buffer.limit);return s;
 }
 export function summarizeReplay(samples=[]){
@@ -61,14 +61,14 @@ export function assessMission(missionId,f={}){
  const touchdown=!!f.landed&&touch.validRunway===true;
  const checks={
   emergency:[
-   Number(touch.speed??f.speed)>0&&Number(touch.speed??f.speed)<=420,
+   !!f.emergencyTriggered&&Number(touch.speed??f.speed)>0&&Number(touch.speed??f.speed)<=420,
    !!atc.mayday,
    !!touch.gear&&touch.validRunway!==false&&!!atc.landingClearance,
    touchdown
   ],
   mountain:[
    !!f.navigationReached,
-   Number(f.maxAltitude??f.alt)>=250&&Number(f.maxAltitude??f.alt)<=3500,
+   Number(f.maxAltitude??f.alt)>=250&&Number(f.maxAltitude??f.alt)<=3500&&!!f.terrainClearanceEstablished&&!f.terrainClearanceLost,
    Number(f.maxBank??Math.abs(f.roll||0))<=45,
    touchdown
   ],
@@ -172,11 +172,22 @@ function showPerformanceCentre(){
 function showReplayArchive(){
  const list=JSON.parse(localStorage.getItem("skyforge-replay-archive-v1")||"[]");
  const modal=document.createElement("div");modal.className="sf-mission-brief-modal";
- modal.innerHTML='<section><small>FLIGHT DATA / BLACK BOX</small><h2>REPLAY ARCHIVE</h2><div class="sf-replay-list">'+(list.length?list.map((r,i)=>'<button data-replay="'+i+'">SORTIE '+(i+1)+' · '+new Date(r.createdAt).toLocaleString()+' · '+(r.summary?.sampleCount||0)+' samples</button>').join(""):'<p>No saved replays yet. Complete a sortie to create one.</p>')+'</div><canvas id="sfReplayChart" width="900" height="260" style="width:100%;height:auto;background:#061522;border:1px solid #28475c"></canvas><div class="sf-replay-controls"><button id="sfReplayPlay">PLAY</button><input id="sfReplayTimeline" type="range" min="0" max="0" value="0"><button id="sfReplayExport">EXPORT SELECTED</button></div><p id="sfReplayReadout">Select a sortie to inspect its recorded telemetry.</p><button id="sfReplayClose">CLOSE ARCHIVE</button></section>';
+ modal.innerHTML='<section><small>FLIGHT DATA / BLACK BOX</small><h2>REPLAY ARCHIVE</h2><div class="sf-replay-list">'+(list.length?list.map((r,i)=>'<button data-replay="'+i+'">SORTIE '+(i+1)+' · '+new Date(r.createdAt).toLocaleString()+' · '+(r.summary?.sampleCount||0)+' samples</button>').join(""):'<p>No saved replays yet. Complete a sortie to create one.</p>')+'</div><canvas id="sfReplayChart" width="900" height="260" style="width:100%;height:auto;background:#061522;border:1px solid #28475c"></canvas><h3>FLIGHT TRACK / TOP-DOWN REPLAY</h3><canvas id="sfReplayTrack" width="640" height="300" style="width:100%;height:auto;background:#061522;border:1px solid #28475c"></canvas><div class="sf-replay-controls"><button id="sfReplayPlay">PLAY</button><input id="sfReplayTimeline" type="range" min="0" max="0" value="0"><button id="sfReplayExport">EXPORT SELECTED</button></div><p id="sfReplayReadout">Select a sortie to inspect its recorded telemetry.</p><button id="sfReplayClose">CLOSE ARCHIVE</button></section>';
  document.body.appendChild(modal);let selected=list[0]||null,index=0,timer=null;
  const stop=()=>{if(timer)clearInterval(timer);timer=null;modal.querySelector("#sfReplayPlay").textContent="PLAY"};
- const readout=()=>{if(!selected)return;const x=selected.samples[index]||{};modal.querySelector("#sfReplayReadout").textContent='T+'+((Number(x.t)-Number(selected.samples[0]?.t||0))/1000).toFixed(1)+' s · '+Math.round(x.speed||0)+' km/h · '+Math.round(x.altitude||0)+' m AGL · HDG '+Math.round(x.heading||0)+'° · G '+Number(x.gForce||1).toFixed(1)+' · GEAR '+(x.gear?'DOWN':'UP')};
- const draw=()=>{const c=modal.querySelector("#sfReplayChart"),ctx=c.getContext("2d");ctx.clearRect(0,0,c.width,c.height);if(!selected)return;const p=selected.samples||[];if(!p.length)return;const maxAlt=Math.max(100,...p.map(x=>x.altitude||0)),maxSpeed=Math.max(100,...p.map(x=>x.speed||0));for(let y=35;y<250;y+=45){ctx.strokeStyle="#234258";ctx.beginPath();ctx.moveTo(45,y);ctx.lineTo(880,y);ctx.stroke()}const line=(key,color,max)=>{ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();p.forEach((v,i)=>{const x=45+i/Math.max(1,p.length-1)*830,y=235-(Number(v[key])||0)/max*190;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()};line("altitude","#5bdeeb",maxAlt);line("speed","#ffc16e",maxSpeed);const marker=45+index/Math.max(1,p.length-1)*830;ctx.strokeStyle="#fff";ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(marker,25);ctx.lineTo(marker,238);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="#d8e9f5";ctx.font="13px Arial";ctx.fillText("ALTITUDE (CYAN) · AIRSPEED (AMBER)",48,18);modal.querySelector("#sfReplayTimeline").max=String(Math.max(0,p.length-1));modal.querySelector("#sfReplayTimeline").value=String(index);readout()};
+ const readout=()=>{if(!selected)return;const x=selected.samples[index]||{};modal.querySelector("#sfReplayReadout").textContent='T+'+((Number(x.t)-Number(selected.samples[0]?.t||0))/1000).toFixed(1)+' s · '+Math.round(x.speed||0)+' km/h · '+Math.round(x.altitude||0)+' m AGL · HDG '+Math.round(x.heading||0)+'° · G '+Number(x.gForce||1).toFixed(1)+' · GEAR '+(x.gear?'DOWN':'UP')+' · PITCH '+Number(x.pitch||0).toFixed(1)+'° · ROLL '+Number(x.roll||0).toFixed(1)+'° · THROTTLE '+Math.round((x.throttle||0)*100)+'% · FUEL '+Math.round(x.fuel||0)+'%'};
+ const draw=()=>{const c=modal.querySelector("#sfReplayChart"),ctx=c.getContext("2d");ctx.clearRect(0,0,c.width,c.height);if(!selected)return;const p=selected.samples||[];if(!p.length)return;const maxAlt=Math.max(100,...p.map(x=>x.altitude||0)),maxSpeed=Math.max(100,...p.map(x=>x.speed||0));for(let y=35;y<250;y+=45){ctx.strokeStyle="#234258";ctx.beginPath();ctx.moveTo(45,y);ctx.lineTo(880,y);ctx.stroke()}const line=(key,color,max)=>{ctx.strokeStyle=color;ctx.lineWidth=2;ctx.beginPath();p.forEach((v,i)=>{const x=45+i/Math.max(1,p.length-1)*830,y=235-(Number(v[key])||0)/max*190;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()};line("altitude","#5bdeeb",maxAlt);line("speed","#ffc16e",maxSpeed);const marker=45+index/Math.max(1,p.length-1)*830;ctx.strokeStyle="#fff";ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(marker,25);ctx.lineTo(marker,238);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="#d8e9f5";ctx.font="13px Arial";ctx.fillText("ALTITUDE (CYAN) · AIRSPEED (AMBER)",48,18);drawTrack();modal.querySelector("#sfReplayTimeline").max=String(Math.max(0,p.length-1));modal.querySelector("#sfReplayTimeline").value=String(index);readout()};
+ const drawTrack=()=>{
+  const c=modal.querySelector("#sfReplayTrack"),ctx=c.getContext("2d");ctx.clearRect(0,0,c.width,c.height);if(!selected)return;
+  const p=selected.samples||[],valid=p.filter(v=>Number.isFinite(Number(v.worldX))&&Number.isFinite(Number(v.worldZ)));
+  if(valid.length<2){ctx.fillStyle="#a9c0d2";ctx.font="15px Arial";ctx.fillText("TRACK DATA NOT AVAILABLE FOR THIS OLDER REPLAY",24,42);return}
+  const minX=Math.min(...valid.map(v=>v.worldX)),maxX=Math.max(...valid.map(v=>v.worldX)),minZ=Math.min(...valid.map(v=>v.worldZ)),maxZ=Math.max(...valid.map(v=>v.worldZ)),spanX=Math.max(10,maxX-minX),spanZ=Math.max(10,maxZ-minZ),scale=Math.min(560/spanX,235/spanZ),ox=(640-spanX*scale)/2-minX*scale,oy=(300-spanZ*scale)/2+maxZ*scale;
+  const point=v=>({x:ox+v.worldX*scale,y:oy-v.worldZ*scale});
+  ctx.strokeStyle="#27475d";ctx.lineWidth=1;for(let n=1;n<6;n++){ctx.beginPath();ctx.moveTo(25,n*45);ctx.lineTo(615,n*45);ctx.stroke()}
+  ctx.strokeStyle="#5bdeeb";ctx.lineWidth=3;ctx.beginPath();valid.forEach((v,i)=>{const q=point(v);i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)});ctx.stroke();
+  const current=point(valid[Math.min(index,valid.length-1)]);ctx.fillStyle="#ffc16e";ctx.beginPath();ctx.arc(current.x,current.y,7,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#d8e9f5";ctx.font="12px Arial";ctx.fillText("START",18,18);ctx.fillText("AIRCRAFT POSITION",430,18);
+ };
  const select=i=>{stop();selected=list[i];index=0;draw()};
  modal.querySelectorAll("[data-replay]").forEach(b=>b.onclick=()=>select(Number(b.dataset.replay)));
  modal.querySelector("#sfReplayTimeline").oninput=e=>{stop();index=Number(e.target.value);draw()};
