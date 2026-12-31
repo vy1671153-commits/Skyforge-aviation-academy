@@ -4,14 +4,14 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function validPose(p) {
       return p is map
-        && p.keys().hasOnly(['x','y','z','heading','speed','altitude','updatedAt'])
+        && p.keys().hasOnly(['x','y','z','heading','speed','altitude','aircraftIndex','updatedAt'])
         && p.x is number && p.x >= -5000 && p.x <= 5000
         && p.y is number && p.y >= -100 && p.y <= 10000
         && p.z is number && p.z >= -5000 && p.z <= 5000
         && p.heading is number && p.heading >= 0 && p.heading < 360
         && p.speed is number && p.speed >= 0 && p.speed <= 1500
         && p.altitude is number && p.altitude >= 0 && p.altitude <= 20000
-        && p.updatedAt is number;
+        && p.aircraftIndex is int && p.aircraftIndex >= 0 && p.aircraftIndex <= 7\n        && p.updatedAt is number;
     }
     match /globalPilots/{uid} {
       allow read: if signedIn();
