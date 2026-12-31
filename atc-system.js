@@ -61,7 +61,7 @@ export function processATCMessage(state,message){
   return say("SKYFORGE 01, identify with your call sign, request start-up clearance and include verification codeword "+state.trainingCodeword+".");
  }
  if(state.stage==="startup-readback"){
-  if(hasCallsign(text,state)&&/start ?up/.test(text)&&/(approved|roger|wilco)/.test(text)&&squawkReadback(text,state.squawkCode)){state.stage="taxi-request";state.controller="GROUND";return say("Readback correct. Squawk "+state.squawkCode+" set. Contact Ground and request taxi to runway "+state.runway+".");}
+  if(hasCallsign(text,state)&&/start ?up/.test(text)&&/(approved|roger|wilco|affirm|affirmative)/.test(text)&&squawkReadback(text,state.squawkCode)){state.stage="taxi-request";state.controller="GROUND";return say("Readback correct. Squawk "+state.squawkCode+" set. Contact Ground and request taxi to runway "+state.runway+".");}
   return say("Readback incorrect. Include SKYFORGE 01, start-up approved and squawk "+state.squawkCode+".");
  }
  if(state.stage==="taxi-request"){
@@ -76,7 +76,7 @@ export function processATCMessage(state,message){
   if(hasCallsign(text,state)&&text.includes("taxi")&&(text.includes("complete")||text.includes("done"))&&text.includes("hold")&&runwayReadback(text,state.runway)){
    state.taxiComplete=true;return say("Roger, SKYFORGE 01. Taxi complete acknowledged. Hold short runway "+state.runway+". Contact Tower when ready and request take-off clearance.");
   }
-  if(hasCallsign(text,state)&&/take ?off/.test(text)&&(text.includes("request")||text.includes("ready")||text.includes("departure"))&&state.taxiClearance){state.stage="takeoff-readback";return say("SKYFORGE 01, runway "+state.runway+", cleared for take-off. Read back the runway and clearance.");}
+  if(hasCallsign(text,state)&&(/take ?off/.test(text)||text.includes("ready for departure")||text.includes("request departure"))&&(text.includes("request")||text.includes("ready")||text.includes("departure"))&&state.taxiClearance){state.stage="takeoff-readback";return say("SKYFORGE 01, runway "+state.runway+", cleared for take-off. Read back the runway and clearance.");}
   return say("SKYFORGE 01, hold short runway "+state.runway+". When ready, request take-off clearance.");
  }
  if(state.stage==="takeoff-readback"){
@@ -85,7 +85,7 @@ export function processATCMessage(state,message){
  }
  if(state.stage==="departure"){
   if(hasCallsign(text,state)&&text.includes("airborne")){state.airborne=true;return say("SKYFORGE 01, roger. Continue as cleared. Contact Approach when ready to return.");}
-  if(hasCallsign(text,state)&&(text.includes("landing")||text.includes("approach"))&&text.includes("request")){
+  if(hasCallsign(text,state)&&(text.includes("landing")||text.includes("approach")||text.includes("to land"))&&(text.includes("request")||text.includes("inbound"))){
    if(!state.airborne)return say("SKYFORGE 01, unable landing clearance. Report airborne first.");
    state.stage="landing-readback";state.controller="TOWER";return say("SKYFORGE 01, runway "+state.runway+", cleared to land. Read back the landing clearance.");
   }
