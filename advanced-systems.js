@@ -20,7 +20,7 @@ export const AIRCRAFT_PROFILES = Object.freeze([
 export const MISSIONS = Object.freeze([
  {id:"emergency",title:"Emergency Landing",airport:"tezu",brief:"Manage a simulated engine-power loss, preserve airspeed, select a reachable runway and complete a controlled landing.",objectives:["Maintain controllable airspeed","Declare MAYDAY to training ATC","Reach the runway with gear down","Stop within the runway"],difficulty:"Advanced"},
  {id:"mountain",title:"Mountain Flying",airport:"highland",brief:"Navigate a mountain basin while maintaining terrain clearance and controlled turns.",objectives:["Follow the valley waypoint","Maintain terrain separation","Avoid steep-bank manoeuvres","Reach the highland airfield"],difficulty:"Advanced"},
- {id:"aerobatics",title:"Aerobatics Training",airport:"coast",brief:"Practise coordinated turns, a loop-shaped energy profile and recovery to level flight. This is a fictional game exercise.",objectives:["Complete a 360° coordinated turn","Keep bank within the training limit","Recover to level flight","Return to the coastal field"],difficulty:"Intermediate"},
+ {id:"aerobatics",title:"Aerobatics Training",airport:"coast",brief:"Practise a coordinated 360° turn, manage altitude and bank angle, and recover to level flight before returning to the coastal field. This is a fictional game exercise.",objectives:["Complete a 360° coordinated turn","Keep bank within the training limit","Recover to level flight","Return to the coastal field"],difficulty:"Intermediate"},
  {id:"carrier",title:"Carrier Landing Challenge",airport:"carrier",brief:"Line up with a short fictional carrier deck, manage speed and sink rate, and make a centred touchdown.",objectives:["Establish the approach heading","Deploy landing gear","Keep descent rate controlled","Touch down within the deck zone"],difficulty:"Expert"}
 ]);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -68,7 +68,7 @@ export function assessMission(missionId,f={}){
   ],
   mountain:[
    !!f.navigationReached,
-   Number(f.maxAltitude??f.alt)>=250&&Number(f.maxAltitude??f.alt)<=3500,
+   Number(f.maxAltitude??f.alt)>=250&&Number(f.maxAltitude??f.alt)<=3500&&!!f.terrainClearanceEstablished&&!f.terrainClearanceLost,
    Number(f.maxBank??Math.abs(f.roll||0))<=45,
    touchdown
   ],
