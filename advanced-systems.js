@@ -48,16 +48,38 @@ export function nextAdaptiveQuality(current,fps){
  return levels[i];
 }
 export function assessMission(missionId,f={}){
- const m=MISSIONS.find(x=>x.id===missionId);if(!m)return {complete:false,reason:"Unknown mission"};
- const speed=Number(f.speed)||0,alt=Number(f.alt)||0,gear=!!f.gear,heading=Number(f.heading)||0;
+ const atc=f.atc||{},touch=f.touchdown||{};
+ const headingError=Math.abs(((Number(touch.heading??f.heading)-90+540)%360)-180);
+ const touchdown=!!f.landed&&touch.validRunway!==false;
  const checks={
-  emergency:[!!f.atc?.mayday,speed>0&&speed<=420,gear&&alt<3,!!f.landed],
-  mountain:[(Number(f.maxAltitude)||alt)>=250&&(Number(f.maxAltitude)||alt)<=3500,Math.abs(Number(f.roll)||0)<=45,!!f.navigationReached,!!f.landed],
-  aerobatics:[!!f.turnCompleted,Math.abs(Number(f.roll)||0)<=65,Math.abs(Number(f.pitch)||0)<=15,!!f.landed],
-  carrier:[gear,Math.abs(((heading-90+540)%360)-180)<=8,Math.abs(Number(f.vertical)||0)<=5,!!f.landed]
+  emergency:[
+   !!atc.mayday,
+   !!f.emergencyTriggered,
+   Number(touch.speed??f.speed)<=420,
+   !!touch.gear&&!!atc.landingClearance&&touchdown
+  ],
+  mountain:[
+   Number(f.maxAltitude??f.alt)>=250&&Number(f.maxAltitude??f.alt)<=3500,
+   Number(f.maxBank??Math.abs(f.roll||0))<=45,
+   !!f.navigationReached,
+   touchdown
+  ],
+  aerobatics:[
+   !!f.turnCompleted,
+   Number(f.maxBank??Math.abs(f.roll||0))<=65,
+   !!f.pitchRecovered,
+   touchdown
+  ],
+  carrier:[
+   !!touch.gear,
+   headingError<=8,
+   Math.abs(Number(touch.vertical??f.vertical)||0)<=5,
+   touchdown&&Number(touch.lateralOffset||0)<=14&&!!atc.landingClearance
+  ]
  }[missionId]||[];
- return {complete:checks.length>0&&checks.every(Boolean),completedObjectives:checks.filter(Boolean).length,totalObjectives:checks.length};
+ return {complete:checks.length>0&&checks.every(Boolean),completedObjectives:checks.filter(Boolean).length,totalObjectives:checks.length,objectives:checks.map((complete,index)=>({index,complete}))};
 }
+
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let buffer=createReplayBuffer(),recorder=null,perf={last:0,frames:0,fps:0,quality:"medium",samples:[]},selectedAirport=AIRPORTS[0];
