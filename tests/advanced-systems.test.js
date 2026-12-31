@@ -36,3 +36,9 @@ test("navigation solution reports mission waypoint distance and relative bearing
  assert.equal(n.waypointRangeKm,1);
  assert.equal(n.waypointRelativeBearing,-90);
 });
+
+test("replay samples preserve aircraft track coordinates and control inputs",()=>{
+ const b=createReplayBuffer(4);
+ const sample=recordFlightSample(b,{speed:260,alt:1200,heading:95,vertical:-2,pitch:4,roll:12,throttle:.7,fuel:82,gear:true,flaps:2,gForce:1.4,worldX:35,worldZ:-80,phase:"APPROACH"},1500);
+ assert.equal(sample.worldX,35);assert.equal(sample.worldZ,-80);assert.equal(sample.pitch,4);assert.equal(sample.roll,12);assert.equal(sample.phase,"APPROACH");
+});
