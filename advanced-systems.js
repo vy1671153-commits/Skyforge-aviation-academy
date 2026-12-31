@@ -35,7 +35,7 @@ export function navigationSolution(f={},airport=AIRPORTS[0]){
  const waypoint=f.missionWaypoint,wpdx=waypoint?Number(waypoint.x)-x:0,wpdz=waypoint?Number(waypoint.z)-z:0;
  const waypointRangeKm=waypoint?Math.hypot(wpdx,wpdz)*.02:null;
  const waypointBearing=waypoint?((Math.atan2(wpdx,wpdz)*180/Math.PI)+360)%360:null;
- const waypointRelativeBearing=waypoint?((waypointBearing-heading+540)%360)-180;
+ const waypointRelativeBearing=waypoint?((waypointBearing-heading+540)%360)-180:null;
  return {airport:airport.name,runway:runway.id,runwayHeading:runway.heading,heading,headingError:delta,crossTrackM:offset,aglM:Math.max(0,Number(f.alt)||0),speedKmh:Math.max(0,Number(f.speed)||0),bearingToRunway,relativeBearing,rangeKm,waypointRangeKm,waypointRelativeBearing,localizer:Math.abs(delta)<3&&Math.abs(offset)<45?"CAPTURED":Math.abs(delta)<10?"ALIVE":"OFF COURSE"};
 }
 export function createReplayBuffer(limit=1800){return {limit,samples:[]};}
