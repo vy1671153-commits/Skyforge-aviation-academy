@@ -1,6 +1,6 @@
 # SKYFORGE advanced systems expansion
 
-All new systems are optional. Existing choices remain available:
+The expanded systems are part of the main simulator experience. Mandatory ATC clearance applies to every sortie. Existing choices remain available:
 - The **Advanced aerodynamic flight model** is the recommended default; the original **Classic flight model** remains selectable.
 - **Calm / clear** remains the original weather option.
 - **Standard scenery** and **original aircraft paint** remain available.
@@ -73,7 +73,7 @@ See `CLOUD-SETUP.md`. No service-account key belongs in the static website.
 
 ## Automated tests
 
-`npm test` tests atmosphere trends, lift/drag coefficient behaviour, stall penalty, weather presets, crosswind drift, rain drag and finite integration telemetry. Eight tests currently pass in the local Node run. GitHub Actions also syntax-checks the JavaScript modules. Passing unit tests does not replace browser/device, mobile performance, Google OAuth or multiplayer integration testing.
+`npm test` tests atmosphere trends, lift/drag coefficient behaviour, stall penalty, weather presets, crosswind drift, rain drag and finite integration telemetry. The current automated suite contains 52 passing tests. GitHub Actions also syntax-checks the JavaScript modules. Passing unit tests does not replace browser/device, mobile performance, Google OAuth or multiplayer integration testing.
 
 ## Mandatory training ATC radio protocol
 
