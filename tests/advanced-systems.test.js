@@ -6,4 +6,20 @@ test("four additional missions have briefing objectives",()=>{assert.equal(MISSI
 test("navigation computes signed heading error and runway alignment",()=>{const n=navigationSolution({heading:88,lateralOffset:0,speed:180,alt:20},{...AIRPORTS[0]});assert.equal(n.headingError,2);assert.equal(n.localizer,"CAPTURED")});
 test("flight recorder bounds history and summarizes telemetry",()=>{const b=createReplayBuffer(2);recordFlightSample(b,{speed:200,alt:100,fuel:90,gForce:1},1000);recordFlightSample(b,{speed:250,alt:400,fuel:80,gForce:2},2000);recordFlightSample(b,{speed:220,alt:300,fuel:75,gForce:1.5},3000);assert.equal(b.samples.length,2);const s=summarizeReplay(b.samples);assert.equal(s.maxSpeed,250);assert.equal(s.maxAltitude,400);assert.equal(s.sampleCount,2)});
 test("adaptive quality responds to sustained low and high FPS samples",()=>{assert.equal(nextAdaptiveQuality("high",20),"medium");assert.equal(nextAdaptiveQuality("medium",60),"high")});
-test("mission assessment requires all declared checks",()=>{assert.equal(assessMission("emergency",{atc:{mayday:true},speed:220,gear:true,alt:1,landed:true}).complete,true);assert.equal(assessMission("emergency",{speed:220,gear:true,alt:1,landed:true}).complete,false)});
+test("mission assessment requires all declared checks",()=>{assert.equal(assessMission("emergency",{atc:{mayday:true,landingClearance:true},emergencyTriggered:true,touchdown:{speed:220,gear:true,vertical:1,validRunway:true},landed:true}).complete,true);assert.equal(assessMission("emergency",{atc:{mayday:true},emergencyTriggered:true,speed:220,gear:true,alt:1,landed:true}).complete,false)});
+
+test("mountain mission checks navigation, altitude, bank and valid touchdown",()=>{
+ const good={maxAltitude:1200,maxBank:32,navigationReached:true,landed:true,touchdown:{validRunway:true}};
+ assert.equal(assessMission("mountain",good).complete,true);
+ assert.equal(assessMission("mountain",{...good,maxBank:58}).complete,false);
+});
+test("aerobatics mission requires a completed turn and level recovery",()=>{
+ const good={turnCompleted:true,maxBank:52,pitchRecovered:true,landed:true,touchdown:{validRunway:true}};
+ assert.equal(assessMission("aerobatics",good).complete,true);
+ assert.equal(assessMission("aerobatics",{...good,pitchRecovered:false}).complete,false);
+});
+test("carrier mission checks gear, heading, descent, runway and ATC",()=>{
+ const good={landed:true,atc:{landingClearance:true},touchdown:{validRunway:true,gear:true,heading:92,vertical:-2,lateralOffset:6}};
+ assert.equal(assessMission("carrier",good).complete,true);
+ assert.equal(assessMission("carrier",{...good,touchdown:{...good.touchdown,heading:120}}).complete,false);
+});
