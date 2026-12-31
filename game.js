@@ -125,6 +125,7 @@ function updateGearVisuals(j,f){
 }
 function makeJet(color=0x9eafbd){
  const g=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color,metalness:.58,roughness:.38}),dark=new THREE.MeshStandardMaterial({color:0x172c40,metalness:.62,roughness:.38}),glass=new THREE.MeshPhysicalMaterial({color:0x397f9a,metalness:.35,roughness:.12,transparent:true,opacity:.28,clearcoat:1,clearcoatRoughness:.08});
+ const variant=Math.max(0,Math.min(7,Number(state.selected)||0));
  const add=(geo,m,p,r)=>{const o=new THREE.Mesh(geo,m);if(m===mat)o.userData.paintable=true;o.position.set(...p);if(r)o.rotation.set(...r);o.castShadow=true;o.receiveShadow=true;g.add(o);return o};
  // Aerodynamic F-15-inspired fallback: pointed nose, blended fuselage, swept wings and twin tails.
  const bodyProfile=[new THREE.Vector2(0,-3.55),new THREE.Vector2(.08,-3.25),new THREE.Vector2(.2,-2.55),new THREE.Vector2(.34,-1.45),new THREE.Vector2(.47,-.2),new THREE.Vector2(.43,1.25),new THREE.Vector2(.34,2.45),new THREE.Vector2(.28,3.15),new THREE.Vector2(.3,3.48)];
@@ -132,7 +133,17 @@ function makeJet(color=0x9eafbd){
  // Swept wings with a thin airfoil profile.
  for(const side of [-1,1]){
   const wingGeo=new THREE.BufferGeometry();
-  const a=[side*.36,.02,.9],b=[side*4.15,.02,-.45],c=[side*3.05,.02,-2.45],d=[side*.48,.02,-1.15];
+  const planforms=[
+   [.9,3.15,.25,2.45,-1.65,-1.15],
+   [1.35,3.2,-.35,2.7,-2.1,-1.05],
+   [.8,3.7,-.25,2.95,-2.35,-1.25],
+   [.9,4.15,-.45,3.05,-2.45,-1.15],
+   [.7,3.85,-.75,3.3,-2.8,-1.35],
+   [1.25,4.55,.05,3.55,-2.25,-1.0],
+   [.95,3.75,-.8,3.05,-2.55,-1.3],
+   [1.05,4.8,-.1,4.05,-2.75,-1.4]
+  ][variant];
+  const a=[side*.36,.02,planforms[0]],b=[side*planforms[1],.02,planforms[2]],c=[side*planforms[3],.02,planforms[4]],d=[side*.48,.02,planforms[5]];
   const top=[...a,...b,...c,...a,...c,...d],bottom=[a[0],-.11,a[2],b[0],-.11,b[2],c[0],-.11,c[2],a[0],-.11,a[2],c[0],-.11,c[2],d[0],-.11,d[2]];
   wingGeo.setAttribute("position",new THREE.Float32BufferAttribute([...top,...bottom],3));wingGeo.computeVertexNormals();
   const wing=new THREE.Mesh(wingGeo,new THREE.MeshStandardMaterial({color,metalness:.55,roughness:.4,side:THREE.DoubleSide}));wing.userData.paintable=true;wing.castShadow=true;wing.receiveShadow=true;g.add(wing);
@@ -154,11 +165,18 @@ function makeJet(color=0x9eafbd){
  // Three-point retractable gear with articulated pivots, wheels and doors.
  createAnimatedLandingGear(g);g.userData.fallbackAircraft=true;addCockpitInterior(g);addEngineEffects(g);
  // Distinct procedural silhouettes for the eight fictional SKYFORGE airframes.
- const variant=Math.max(0,Math.min(7,Number(state.selected)||0));
  const wingSpan=[1.18,1.02,.94,1.0,1.12,1.28,1.05,1.38][variant];
  g.scale.set(wingSpan,1,[.96,1,1.04,1,.98,1.08,1.02,1.12][variant]);
  const detailMat=new THREE.MeshStandardMaterial({color:0x26394a,metalness:.62,roughness:.42});
  const addDetail=(geo,x,y,z,rx=0,ry=0,rz=0)=>{const m=new THREE.Mesh(geo,detailMat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.castShadow=true;g.add(m);return m};
+ if([1,2,5,6].includes(variant)){
+  for(const side of [-1,1]){
+   const canardGeo=new THREE.BufferGeometry();
+   const span=variant===6?1.05:.82,forward=variant===5?2.05:1.82;
+   canardGeo.setAttribute("position",new THREE.Float32BufferAttribute([side*.28,.08,forward,side*span,.04,forward-.22,side*(span*.82),.04,forward-.82,side*.3,.08,forward-.5],3));canardGeo.computeVertexNormals();
+   const canard=new THREE.Mesh(canardGeo,new THREE.MeshStandardMaterial({color,metalness:.55,roughness:.4,side:THREE.DoubleSide}));canard.userData.paintable=true;g.add(canard);
+  }
+ }
  if(variant===1){for(const side of [-1,1])addDetail(new THREE.BoxGeometry(.82,.055,.34),side*.62,.02,1.72,0,side*.12,0)}
  if(variant===2){for(const side of [-1,1])addDetail(new THREE.BoxGeometry(.18,.16,.92),side*1.15,-.02,-.55,0,0,side*.08)}
  if(variant===4){for(const side of [-1,1])addDetail(new THREE.BoxGeometry(.12,.72,.48),side*.82,.38,-2.72,0,0,side*.18)}
