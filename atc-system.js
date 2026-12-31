@@ -6,6 +6,25 @@ export function createATCState(mode="routine",airportId="tezu"){
  const runway=RUNWAY_BY_AIRPORT[airportId]||"09",radio=RADIO_CODES[airportId]||RADIO_CODES.tezu;
  return {mode,airportId,callSign:"SKYFORGE 01",trainingCodeword:radio.word,squawkCode:radio.squawk,runway,controller:"GROUND",stage:"startup-request",taxiClearance:false,takeoffClearance:false,landingClearance:false,airborne:false,mayday:false,emergencyAcknowledged:false,transcript:[]};
 }
+const spokenRunway=runway=>({"04":"zero four","09":"zero niner","13":"one three","18":"one eight"}[runway]||runway);
+const spokenSquawk=code=>String(code).split("").join(" ");
+export function getATCExample(state){
+ const callsign="SKYFORGE 01",runway=spokenRunway(state?.runway||"09"),squawk=spokenSquawk(state?.squawkCode||"4271");
+ const examples={
+  "startup-request":callsign+", request start-up clearance, codeword "+(state?.trainingCodeword||"ORBIT")+".",
+  "startup-readback":callsign+", start-up approved, squawk "+squawk+".",
+  "taxi-request":callsign+", request taxi to runway "+runway+".",
+  "taxi-readback":callsign+", taxi via Alpha, hold short runway "+runway+".",
+  "takeoff-request":callsign+", taxi complete, holding short runway "+runway+", ready for departure.",
+  "takeoff-readback":callsign+", roger, cleared for take-off runway "+runway+".",
+  "departure":callsign+", airborne, passing [altitude] feet.",
+  "landing-readback":callsign+", roger, cleared to land runway "+runway+".",
+  "landing-approved":callsign+", established on final runway "+runway+".",
+  "emergency":callsign+", MAYDAY, engine failure, request immediate landing.",
+  "emergency-landing-readback":callsign+", cleared to land runway "+runway+"."
+ };
+ return examples[state?.stage]||callsign+", say again.";
+}
 const norm=s=>String(s||"").toLowerCase().replace(/[’']/g,"'").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
 const hasCallsign=(s,state)=>s.includes("skyforge 01")||s.includes("skyforge one")||s.includes("sky forge 01")||s.includes("skyforge zero one")||s.includes("sky forge zero one")||s.includes("skyforge oh one");
 const squawkReadback=(s,code)=>{const words={"4271":"four two seven one","3146":"three one four six","5823":"five eight two three","6412":"six four one two","7354":"seven three five four"}[code]||"";return s.includes(code)||(words&&s.includes(words))};
@@ -50,15 +69,18 @@ export function processATCMessage(state,message){
   return say("SKYFORGE 01, request taxi to runway "+state.runway+". Include your call sign and intended runway.");
  }
  if(state.stage==="taxi-readback"){
-  if(hasCallsign(text,state)&&text.includes("taxi")&&text.includes("via alpha")&&text.includes("hold short")&&runwayReadback(text,state.runway)){state.taxiClearance=true;state.stage="takeoff-request";state.controller="TOWER";return say("Readback correct. Taxi clearance confirmed. Hold short runway "+state.runway+" and contact Tower when ready for departure.",{launch:true});}
+  if(hasCallsign(text,state)&&text.includes("taxi")&&text.includes("via alpha")&&text.includes("hold short")&&runwayReadback(text,state.runway)){state.taxiClearance=true;state.stage="takeoff-request";state.controller="TOWER";return say("Roger, readback correct. Taxi clearance confirmed. Taxi via Alpha, hold short runway "+state.runway+". Contact Tower when ready for departure.",{launch:true});}
   return say("Negative readback. Repeat the taxi route via Alpha, the runway "+state.runway+" and the hold-short instruction.");
  }
  if(state.stage==="takeoff-request"){
+  if(hasCallsign(text,state)&&text.includes("taxi")&&(text.includes("complete")||text.includes("done"))&&text.includes("hold")&&runwayReadback(text,state.runway)){
+   state.taxiComplete=true;return say("Roger, SKYFORGE 01. Taxi complete acknowledged. Hold short runway "+state.runway+". Contact Tower when ready and request take-off clearance.");
+  }
   if(hasCallsign(text,state)&&/take ?off/.test(text)&&(text.includes("request")||text.includes("ready")||text.includes("departure"))&&state.taxiClearance){state.stage="takeoff-readback";return say("SKYFORGE 01, runway "+state.runway+", cleared for take-off. Read back the runway and clearance.");}
   return say("SKYFORGE 01, hold short runway "+state.runway+". When ready, request take-off clearance.");
  }
  if(state.stage==="takeoff-readback"){
-  if(hasCallsign(text,state)&&text.includes("cleared")&&/take ?off/.test(text)&&runwayReadback(text,state.runway)){state.takeoffClearance=true;state.stage="departure";state.controller="APPROACH";return say("Readback correct. Take-off clearance acknowledged. SKYFORGE 01, wind calm in this training scenario. Report airborne.");}
+  if(hasCallsign(text,state)&&text.includes("cleared")&&/take ?off/.test(text)&&runwayReadback(text,state.runway)){state.takeoffClearance=true;state.stage="departure";state.controller="APPROACH";return say("Roger, readback correct. Take-off clearance acknowledged. SKYFORGE 01, wind calm in this training scenario. Report airborne.");}
   return say("Incorrect readback. State 'cleared for take-off runway "+state.runway+"'.");
  }
  if(state.stage==="departure"){
@@ -70,7 +92,7 @@ export function processATCMessage(state,message){
   return say("SKYFORGE 01, roger. Report airborne after departure, then request landing clearance when ready to return.");
  }
  if(state.stage==="landing-readback"){
-  if(hasCallsign(text,state)&&text.includes("cleared")&&text.includes("land")&&runwayReadback(text,state.runway)){state.landingClearance=true;state.stage="landing-approved";return say("Readback correct. Landing clearance confirmed for runway "+state.runway+". Maintain runway alignment.");}
+  if(hasCallsign(text,state)&&text.includes("cleared")&&text.includes("land")&&runwayReadback(text,state.runway)){state.landingClearance=true;state.stage="landing-approved";return say("Roger, readback correct. Landing clearance confirmed for runway "+state.runway+". Maintain runway alignment.");}
   return say("Incorrect readback. State 'cleared to land runway "+state.runway+"'.");
  }
  if(state.stage==="landing-approved")return say("SKYFORGE 01, landing clearance remains valid in this training scenario. Continue to monitor your approach.");
@@ -124,9 +146,10 @@ function refreshStatus(){
  document.querySelectorAll(".sf-atc-status").forEach(el=>{
   el.textContent=(state.controller||"ATC")+" · TAXI "+(state.taxiClearance?"CLEARED":"PENDING")+" · TAKE-OFF "+(state.takeoffClearance?"CLEARED":"PENDING")+" · LANDING "+(state.landingClearance?"CLEARED":"PENDING");
  });
+ document.querySelectorAll(".sf-atc-coach").forEach(el=>{el.textContent="SUGGESTED TRANSMISSION  ·  "+getATCExample(state)});
 }
 function createRadioMarkup(compact=false){
- return '<section class="sf-atc-panel"><div class="sf-atc-head"><div><small>SKYFORGE / TRAINING RADIO</small><b>ATC COMMUNICATION</b></div><span class="sf-atc-live">● RADIO</span></div><div class="sf-atc-status" aria-live="polite"></div><div class="sf-atc-messages" role="log" aria-live="polite"></div><p class="sf-atc-hint">Transmit using your microphone or type your own radio message. No phrase-selection shortcuts.</p><form class="sf-atc-form"><input class="sf-atc-input" maxlength="240" autocomplete="off" placeholder="Type your radio transmission…" aria-label="Radio transmission"><button type="submit">TRANSMIT</button><button type="button" class="sf-atc-mic">MICROPHONE</button></form></section>';
+ return '<section class="sf-atc-panel"><div class="sf-atc-head"><div><small>SKYFORGE / TRAINING RADIO</small><b>ATC COMMUNICATION</b></div><span class="sf-atc-live">● RADIO</span></div><div class="sf-atc-status" aria-live="polite"></div><div class="sf-atc-messages" role="log" aria-live="polite"></div><p class="sf-atc-hint">Transmit using your microphone or type your own radio message. The suggested transmission is a learning aid, not a button.</p><div class="sf-atc-coach" aria-live="polite"></div><form class="sf-atc-form"><input class="sf-atc-input" maxlength="240" autocomplete="off" placeholder="Type your radio transmission…" aria-label="Radio transmission"><button type="submit">TRANSMIT</button><button type="button" class="sf-atc-mic">MICROPHONE</button></form></section>';
 }
 function ensureRadioPanel(){
  const sidebar=document.querySelector(".flight-sidebar");if(!sidebar||sidebar.querySelector(".sf-atc-panel"))return;
@@ -136,9 +159,9 @@ function ensureRadioPanel(){
 }
 function showPreflight(){
  modal=document.createElement("div");modal.className="sf-atc-modal";modal.id="sfATCPreflight";
- modal.innerHTML='<div class="sf-atc-dialog"><div class="sf-atc-kicker">PRE-FLIGHT / MANDATORY RADIO CHECK</div><h2>CONTACT <em>ATC.</em></h2><p>Before the simulator opens, request engine start-up, acknowledge the approval, request taxi and correctly read back the hold-short instruction. Clearances are mandatory.</p><div class="sf-atc-messages" role="log" aria-live="polite"></div><p class="sf-atc-hint">First transmission: identify your call sign and request start-up clearance. You may type or use the microphone.</p><form class="sf-atc-form"><input class="sf-atc-input" maxlength="240" autocomplete="off" placeholder="Type your radio transmission…" aria-label="Radio transmission"><button type="submit">TRANSMIT</button><button type="button" class="sf-atc-mic">MICROPHONE</button></form><div class="sf-atc-foot">FICTIONAL TRAINING ATC · TEXT + SPOKEN AUDIO</div></div>';
+ modal.innerHTML='<div class="sf-atc-dialog"><div class="sf-atc-kicker">PRE-FLIGHT / MANDATORY RADIO CHECK</div><h2>CONTACT <em>ATC.</em></h2><p>Before the simulator opens, request engine start-up, acknowledge the approval, request taxi and correctly read back the hold-short instruction. Clearances are mandatory.</p><div class="sf-atc-messages" role="log" aria-live="polite"></div><p class="sf-atc-hint">First transmission: identify your call sign and request start-up clearance. You may type or use the microphone.</p><div class="sf-atc-coach" aria-live="polite"></div><form class="sf-atc-form"><input class="sf-atc-input" maxlength="240" autocomplete="off" placeholder="Type your radio transmission…" aria-label="Radio transmission"><button type="submit">TRANSMIT</button><button type="button" class="sf-atc-mic">MICROPHONE</button></form><div class="sf-atc-foot">FICTIONAL TRAINING ATC · TEXT + SPOKEN AUDIO</div></div>';
  document.body.appendChild(modal);makeComposer(modal);initialMessage(modal,"SKYFORGE 01, "+(state.airportId||"Tezpur")+" Training Tower. Verification codeword "+state.trainingCodeword+". State your call sign and request start-up clearance with that codeword.");
- modal.querySelector(".sf-atc-input")?.focus();
+ refreshStatus();modal.querySelector(".sf-atc-input")?.focus();
 }
 function beginSortie(mode,launch){
  state=createATCState(mode,localStorage.getItem("skyforge-selected-airport")||"tezu");window.__skyforgeATCState=state;sortieMode=mode;launchCallback=launch;radioPanel=null;
