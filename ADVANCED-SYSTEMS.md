@@ -46,30 +46,9 @@ Paint finishes: original, arctic white, midnight blue, crimson and emerald.
 Wing markings: none, cyan, orange and white.
 The selected appearance is stored separately from the original game progress and appears in the hangar and simulator.
 
-## Conversational AI aviation instructor
+## Global multiplayer combat
 
-The Smart Instructor screen now supports multi-turn conversational tutoring through an authenticated Firebase callable Cloud Function and the OpenAI Responses API. The browser never receives the OpenAI API key. The server limits requests per account and uses a safety-focused aviation science tutor instruction. If the cloud service is not configured, the screen explains the missing connection and can show a small offline study note; it does not pretend that the offline note is generative AI.
-
-To activate the live AI, configure the Firebase Web App, enable Google sign-in, set the `OPENAI_API_KEY` Firebase Secret, and deploy the `skyforgeTutor` callable. See `CLOUD-SETUP.md`.
-
-## Google account, squadron rooms and leaderboard
-
-The optional Firebase layer includes:
-- Google sign-in via Firebase Authentication.
-- Create/join six-character squadron rooms.
-- Live roster and flight telemetry updates between authenticated members.
-- A Firestore leaderboard whose documents are written by a Cloud Function, not directly by the browser.
-- Firestore security rules that prevent client writes to leaderboard entries.
-- A Cloud Function that checks basic telemetry ranges and derives leaderboard XP.
-
-This is a first multiplayer milestone: members share a room and telemetry, but aircraft are not yet rendered as synchronised remote aircraft in one shared 3D world. Server-authoritative flight simulation, stronger anti-cheat, voice chat and persistent squadron management remain future work.
-
-## Setup required
-
-Fill in `firebase-config.js` with the Firebase Web App configuration, enable Google sign-in, add the GitHub Pages host to Firebase authorized domains, create Firestore, and deploy:
-`firebase deploy --only firestore:rules,functions`
-
-See `CLOUD-SETUP.md`. No service-account key belongs in the static website.
+The global lobby uses Firebase Anonymous Authentication and one shared presence collection. Joining multiplayer begins with mandatory training ATC communication, then places the pilot airborne at approximately 1,200 m in a separated spawn slot. Each player has a health bar and score panel visible only in multiplayer. Gun hits deal 12 health points and missiles deal 45. When health reaches zero, the defeated pilot's score is reset to zero, the opponent receives one point, and the aircraft respawns after five seconds. These are fictional arcade combat mechanics, not real weapons training or an authoritative competitive server.
 
 ## Automated tests
 
