@@ -100,7 +100,7 @@ function canvasRadar(canvas,f,nav){
  ctx.fillStyle="#ffc16e";ctx.beginPath();ctx.arc(tx,ty,5,0,Math.PI*2);ctx.fill();ctx.restore();
  ctx.fillStyle="#9dc6d8";ctx.font="10px sans-serif";ctx.fillText("N",cx-3,13);ctx.fillText(nav.localizer+" · "+nav.rangeKm.toFixed(1)+" KM",cx-r,h-9);
 }
-function panelMarkup(){return '<section class="sf-systems-panel"><header><small>FLIGHT SYSTEMS / LIVE NAVIGATION</small><b>TACTICAL RADAR & NAV</b></header><canvas class="sf-radar" width="300" height="220" aria-label="Simplified training navigation radar"></canvas><div class="sf-nav-readouts"><span>DESTINATION <b data-sys="airport">TEZPUR</b></span><span>RUNWAY <b data-sys="runway">09/27</b></span><span>ALIGNMENT <b data-sys="alignment">OFF COURSE</b></span><span>HEADING ERROR <b data-sys="error">0°</b></span><span>RANGE <b data-sys="range">0.0 KM</b></span></div><label class="sf-airport-select">DESTINATION AIRPORT <select data-sys-airport>'+AIRPORTS.map(a=>'<option value="'+a.id+'">'+esc(a.name)+' · '+a.code+'</option>').join("")+'</select></label><div class="sf-performance-strip"><span>FPS <b data-perf="fps">--</b></span><span>QUALITY <b data-perf="quality">AUTO</b></span><span>RECORDER <b data-perf="rec">READY</b></span></div><button type="button" class="sf-systems-export">EXPORT FLIGHT REPLAY</button></section>'}
+function panelMarkup(){return '<section class="sf-systems-panel"><header><small>FLIGHT SYSTEMS / LIVE NAVIGATION</small><b>TACTICAL RADAR & NAV</b></header><canvas class="sf-radar" width="300" height="220" aria-label="Simplified training navigation radar"></canvas><div class="sf-nav-readouts"><span>DESTINATION <b data-sys="airport">TEZPUR</b></span><span>RUNWAY <b data-sys="runway">09/27</b></span><span>ALIGNMENT <b data-sys="alignment">OFF COURSE</b></span><span>HEADING ERROR <b data-sys="error">0°</b></span><span>RANGE <b data-sys="range">0.0 KM</b></span></div><label class="sf-airport-select">DESTINATION AIRPORT <select data-sys-airport disabled aria-label="Selected sortie airport">'+AIRPORTS.map(a=>'<option value="'+a.id+'">'+esc(a.name)+' · '+a.code+'</option>').join("")+'</select></label><div class="sf-performance-strip"><span>FPS <b data-perf="fps">--</b></span><span>QUALITY <b data-perf="quality">AUTO</b></span><span>RECORDER <b data-perf="rec">READY</b></span></div><button type="button" class="sf-systems-export">EXPORT FLIGHT REPLAY</button></section>'}
 function addMissionHub(){
  const root=$("#screenRoot");if(!root||!root.querySelector(".home-head")||root.querySelector("#sfAdvancedMissionHub")||$("#sim3d"))return;
  const host=document.createElement("section");host.id="sfAdvancedMissionHub";host.className="sf-advanced-hub";
@@ -111,7 +111,7 @@ function addMissionHub(){
 function mountFlightPanel(){
  const side=$(".flight-sidebar");if(!side||side.querySelector(".sf-systems-panel"))return;
  const holder=document.createElement("div");holder.innerHTML=panelMarkup();const panel=holder.firstElementChild;side.append(panel);panel.querySelector("[data-sys-airport]").value=selectedAirport.id;
- panel.querySelector("[data-sys-airport]").addEventListener("change",e=>{selectedAirport=AIRPORTS.find(a=>a.id===e.target.value)||AIRPORTS[0];localStorage.setItem("skyforge-selected-airport",selectedAirport.id)});
+ 
  panel.querySelector(".sf-systems-export").onclick=()=>exportReplay();
 }
 function startRecorder(){
