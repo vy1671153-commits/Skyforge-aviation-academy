@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { updateLateralPosition, classifyGroundContact, scoreTrainingHit, projectileProgress } from "../flight-systems.js";
+import { updateLateralPosition, classifyGroundContact, scoreTrainingHit, projectileProgress, groundBrakingRate, pitchCommand } from "../flight-systems.js";
 
 test("runway-aligned aircraft keeps its centreline offset",()=>{
  const f={speed:180,heading:90,lateralOffset:0};
