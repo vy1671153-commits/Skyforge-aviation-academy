@@ -73,10 +73,10 @@ function loadRealAircraft(sim,baseColor=0x9eafbd){
  aircraftTemplatePromise.then(template=>{
   if(!template||!sim.scene||!sim.jet)return;
   const model=template.clone(true),bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3()),scale=5.8/(Math.max(size.x,size.z)||1);
-  model.scale.setScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);model.rotation.y=Math.PI;
+  model.scale.setScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
   const old=sim.jet,pos=old.position.clone(),rot=old.rotation.clone();sim.scene.remove(old);model.position.add(pos);model.rotation.x+=rot.x;model.rotation.y+=rot.y;model.rotation.z+=rot.z;model.userData.isRealAircraft=true;sim.scene.add(model);sim.jet=model;
-  const gears=[];model.traverse(o=>{if(/gear_(nose|main)/i.test(o.name))gears.push(o)});if(gears.length)model.userData.gearParts=gears;
+  
   applyLivery(model,readLivery(),baseColor);
  });
 }
@@ -209,7 +209,17 @@ function bindFlightControls(){
  window.onkeydown=e=>{keys[e.key.toLowerCase()]=true;if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(e.key.toLowerCase()))e.preventDefault();if(e.key==="Escape")pauseFlight();if(flight?.mode==="airstrike"&&e.key===" ")fireTrainingAmmo("gun");if(flight?.mode==="airstrike"&&e.key.toLowerCase()==="r")fireTrainingAmmo("missile")};
  window.onkeyup=e=>{keys[e.key.toLowerCase()]=false};
 }
-function runFlightLoop(){cancelAnimationFrame(simRAF);let last=performance.now();function frame(now){simRAF=requestAnimationFrame(frame);if(!flight||flight.paused||!sim)return;const dt=Math.min((now-last)/1000,.05);last=now;stepFlight(dt);renderTelemetry();}simRAF=requestAnimationFrame(frame)}
+function updateFlightCamera(){
+ if(!flight||!sim?.camera||!sim?.jet)return;
+ const j=sim.jet,mode=flight.cameraMode||"cockpit",local=(x,y,z)=>j.localToWorld(new THREE.Vector3(x,y,z));let eye,target;
+ if(mode==="cockpit"){eye=local(0,.42,-1.05);target=local(0,.2,-22)}
+ else if(mode==="rear"){eye=local(0,2.5,10);target=local(0,0,0)}
+ else if(mode==="below"){eye=local(0,-8,1);target=local(0,0,0)}
+ else if(mode==="top"){eye=local(0,12,1);target=local(0,0,0)}
+ else{eye=local(0,2,-13);target=local(0,0,0)}
+ sim.camera.position.lerp(eye,.22);sim.camera.up.set(0,1,0).applyQuaternion(j.quaternion);sim.camera.lookAt(target);
+}
+function runFlightLoop(){cancelAnimationFrame(simRAF);let last=performance.now();function frame(now){simRAF=requestAnimationFrame(frame);if(!flight||flight.paused||!sim)return;const dt=Math.min((now-last)/1000,.05);last=now;stepFlight(dt);if(sim.airportDetails&&flight.alt<80){sim.airportDetails.position.z+=flight.speed*dt*.012;if(sim.airportDetails.position.z>85)sim.airportDetails.position.z-=170}updateFlightCamera();renderTelemetry();}simRAF=requestAnimationFrame(frame)}
 function stepFlight(dt){
  const f=flight;if(!f.engine)f.throttle=Math.max(0,f.throttle-dt*.12);
  const k=held, key=(name)=>!!keys[name];
@@ -232,8 +242,7 @@ function stepFlight(dt){
  f.time+=dt;f.score+=dt*(f.speed>170?1:0);
  if(f.mode==="airstrike"&&sim?.targets){sim.targets.forEach((t,i)=>{if(!t.userData.hit&&f.time>7+i*8&&Math.abs(f.heading-(70+i*8))<25&&f.alt>150){t.userData.hit=true;t.material.color.set(0x64df9a);f.targets++;f.score+=250;toast("Training drone tagged · +250 score")}})}
  if(sim){const j=sim.jet;if(j.userData.gearParts){const tr=f.gearTransition;let down=f.gear?1:0;if(tr){const t=THREE.MathUtils.clamp((performance.now()-tr.start)/2000,0,1),ease=t*t*(3-2*t);down=(tr.from?1:0)+((tr.to?1:0)-(tr.from?1:0))*ease;if(t>=1)f.gearTransition=null}for(const part of j.userData.gearParts){part.position.y=-.08-.55*down;part.scale.setScalar(.72+.28*down)}}j.position.y=2+f.alt*.003;j.rotation.z=-f.roll*Math.PI/180*.45;j.rotation.x=f.pitch*Math.PI/180*.35;j.rotation.y=Math.PI+f.heading*Math.PI/180*.1;
- if(sim.airportDetails&&f.alt<80){sim.airportDetails.position.z+=f.speed*dt*.012;if(sim.airportDetails.position.z>85)sim.airportDetails.position.z-=170}
- if(sim.camera){const mode=f.cameraMode||"cockpit",local=(x,y,z)=>j.localToWorld(new THREE.Vector3(x,y,z));let eye,target;if(mode==="cockpit"){eye=local(0,.42,-1.05);target=local(0,.2,-22)}else if(mode==="rear"){eye=local(0,2.5,10);target=local(0,0,0)}else if(mode==="below"){eye=local(0,-8,1);target=local(0,0,0)}else if(mode==="top"){eye=local(0,12,1);target=local(0,0,0)}else{eye=local(0,2,-13);target=local(0,0,0)}sim.camera.position.lerp(eye,.22);sim.camera.up.set(0,1,0).applyQuaternion(j.quaternion);sim.camera.lookAt(target)}}
+ }
  const onGround=f.alt<=0.5;
  if(f.hasTakenOff&&onGround&&f.speed<85&&f.time>12&&!f.landed){finishFlight()}
 }
