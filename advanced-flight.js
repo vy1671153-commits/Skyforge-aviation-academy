@@ -42,7 +42,8 @@ export function stepAdvancedFlight(f,dt,{pitchInput=0,rollInput=0,yawInput=0,sim
   const coeff=aeroCoefficients(aoa,flap,f.gear);
   const lift=q*wingArea*coeff.cl;
   const drag=q*wingArea*coeff.cd*(w.drag||1)*(f.airbrake?1.65:1);
-  const brakingOnGround=!!f.brake&&f.alt<3;\n  const thrust=f.engine&&!brakingOnGround?thrustMax*clamp(f.throttle,0,1):0;
+  const brakingOnGround=!!f.brake&&f.alt<3;
+  const thrust=f.engine&&!brakingOnGround?thrustMax*clamp(f.throttle,0,1):0;
   const gammaRate=airSpeed>12?(lift*Math.cos((f.roll||0)*Math.PI/180)-mass*gravity*Math.cos(gamma))/(mass*airSpeed):0;
   f.flightPathAngle=clamp((gamma+gammaRate*dt)*180/Math.PI,-45,35);
   const gammaNew=f.flightPathAngle*Math.PI/180;
