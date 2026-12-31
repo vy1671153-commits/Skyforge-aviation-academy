@@ -40,3 +40,17 @@ test("combined wheel brakes and airbrake target a gradual ten-second high-speed 
  assert.equal(groundBrakingRate(760,{wheelBrake:true,airbrake:false}),60);
  assert.ok(groundBrakingRate(760,{wheelBrake:false,airbrake:true})>0);
 });
+
+
+test("pulling joystick back commands nose-up pitch",()=>{
+ assert.equal(pitchCommand({joystickY:1}),1);
+ assert.equal(pitchCommand({pullBack:true}),1);
+});
+test("pushing joystick forward commands nose-down pitch",()=>{
+ assert.equal(pitchCommand({joystickY:-1}),-1);
+ assert.equal(pitchCommand({pushForward:true}),-1);
+});
+test("pitch command is bounded when keyboard and stick inputs combine",()=>{
+ assert.equal(pitchCommand({pullBack:true,joystickY:1}),1);
+ assert.equal(pitchCommand({pushForward:true,joystickY:-1}),-1);
+});
