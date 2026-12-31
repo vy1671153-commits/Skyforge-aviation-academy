@@ -18,7 +18,7 @@ jobs:
           set -euo pipefail
           base="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${SOURCE_REF}"
           mkdir -p tests functions
-          for file in game.js advanced-flight.js expansion.js cloud-multiplayer.js final-upgrade.js mission-visuals.js package.json; do
+          for file in game.js advanced-flight.js expansion.js cloud-multiplayer.js final-upgrade.js mission-visuals.js hangar-aircraft-photos.js package.json; do
             curl --fail --silent --show-error "$base/$file" -o "$file"
           done
           curl --fail --silent --show-error "$base/tests/advanced-flight.test.js" -o tests/advanced-flight.test.js
