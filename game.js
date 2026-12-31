@@ -71,7 +71,7 @@ function loadRealAircraft(sim,baseColor=0x9eafbd){
  if(!sim||!GLTFLoader)return;
  if(!aircraftTemplatePromise){const loader=new GLTFLoader();aircraftTemplatePromise=loader.loadAsync(REAL_AIRCRAFT_MODEL_URL).then(g=>g.scene).catch(e=>{console.warn("SKYFORGE: CC0 fighter model unavailable; keeping fallback.",e);return null})}
  aircraftTemplatePromise.then(template=>{
-  if(!template||!sim.scene||!sim.jet)return;
+  if(!template||!sim.scene||!sim.jet||!sim.renderer?.domElement?.isConnected)return;
   const model=template.clone(true),bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3()),scale=5.8/(Math.max(size.x,size.z)||1);
   model.scale.setScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
