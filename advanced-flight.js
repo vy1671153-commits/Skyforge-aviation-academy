@@ -10,9 +10,11 @@ export const WEATHER = {
   turbulence:{label:"Gusty / turbulence",wind:9,direction:55,gust:8,rain:0,density:1,drag:1.01,visibility:.8}
 };
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+export const MAX_FLIGHT_ALTITUDE_M=20000;
 export function atmosphere(altitudeM=0,weather="calm"){
-  const h=clamp(altitudeM,0,11000),t0=288.15-0.0065*h;
-  const pressure=101325*Math.pow(t0/288.15,5.25588);
+  const h=clamp(altitudeM,0,MAX_FLIGHT_ALTITUDE_M);
+  const t0=h<=11000?288.15-.0065*h:216.65;
+  const pressure=h<=11000?101325*Math.pow(t0/288.15,5.25588):22632.06*Math.exp(-9.80665*(h-11000)/(287.05*216.65));
   const temp=t0+(WEATHER[weather]?.rain?-.5:0);
   const density=pressure/(287.05*temp)*(WEATHER[weather]?.density??1);
   return {temperatureK:temp,pressurePa:pressure,densityKgM3:density,speedOfSoundMS:Math.sqrt(1.4*287.05*temp)};
@@ -54,7 +56,7 @@ export function stepAdvancedFlight(f,dt,{pitchInput=0,rollInput=0,yawInput=0,sim
   f.speed=clamp((oldSpeed+accel*dt)*3.6,0,900);
   f.vertical=airSpeed*Math.sin(gammaNew);
   const onGround=(Number(f.alt)||0)<15&&!f.hasTakenOff;const takeoffReady=takeoffAllowed&&!!f.gear&&Number(f.flaps)>=1&&Number(f.pitch||0)>=4&&f.speed>=stallKmh*1.08;f.takeoffReady=takeoffReady;if(onGround&&!takeoffReady){f.vertical=0;f.flightPathAngle=0}
-  f.alt=Math.max(0,(f.alt||0)+f.vertical*dt);
+  const nextAltitude=(f.alt||0)+f.vertical*dt;f.alt=clamp(nextAltitude,0,MAX_FLIGHT_ALTITUDE_M);if(f.alt>=MAX_FLIGHT_ALTITUDE_M&&f.vertical>0){f.vertical=0;f.flightPathAngle=Math.min(0,f.flightPathAngle)}
   const bank=(f.roll||0)*Math.PI/180;
   const turnRate=airSpeed>8?gravity*Math.tan(bank)/airSpeed:0;
   const rudderRate=(f.yawRate||0)*Math.PI/180;
