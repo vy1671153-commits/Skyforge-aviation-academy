@@ -58,3 +58,10 @@
 /* Airstrike mission score HUD */
 .sf-combat-score{border-color:rgba(255,184,102,.65);box-shadow:0 0 16px rgba(255,139,55,.12)}
 .sf-combat-score>span{color:#ffbd77!important}.sf-combat-score>b{color:#fff0d7!important;font-size:25px!important}.sf-combat-score small b{display:inline;color:#ffcb8d;font:inherit}
+
+/* Cross-platform flight deck refinements: desktop, tablet and phone landscape. */
+.sim-canvas{touch-action:none;overscroll-behavior:contain}
+.control-btn,.joystick{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+@media(max-width:900px){.sim-view{height:clamp(320px,64vh,680px)}.flight-sidebar{gap:7px}.flight-layout{gap:8px}}
+@media(max-width:580px){.sim-view{height:clamp(300px,62vh,520px);min-height:300px}.flight-sidebar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.control-grid{gap:4px}.control-btn{padding:8px 2px;font-size:7px}.hud-box{min-width:60px}.flight-actions .btn{min-width:90px}}
+@media(orientation:landscape) and (max-height:520px){.sim-view{height:calc(100vh - 112px);min-height:245px}.flight-layout{grid-template-columns:minmax(0,1fr) 205px}}
