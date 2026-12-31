@@ -50,8 +50,8 @@ export function processATCMessage(state,message){
   return say("SKYFORGE 01, request taxi to runway "+state.runway+". Include your call sign and intended runway.");
  }
  if(state.stage==="taxi-readback"){
-  if(hasCallsign(text,state)&&text.includes("taxi")&&text.includes("hold short")&&runwayReadback(text,state.runway)){state.taxiClearance=true;state.stage="takeoff-request";state.controller="TOWER";return say("Readback correct. Taxi clearance confirmed. Hold short runway "+state.runway+" and contact Tower when ready for departure.",{launch:true});}
-  return say("Negative readback. Repeat the taxi route to runway "+state.runway+" and the hold-short instruction.");
+  if(hasCallsign(text,state)&&text.includes("taxi")&&text.includes("via alpha")&&text.includes("hold short")&&runwayReadback(text,state.runway)){state.taxiClearance=true;state.stage="takeoff-request";state.controller="TOWER";return say("Readback correct. Taxi clearance confirmed. Hold short runway "+state.runway+" and contact Tower when ready for departure.",{launch:true});}
+  return say("Negative readback. Repeat the taxi route via Alpha, the runway "+state.runway+" and the hold-short instruction.");
  }
  if(state.stage==="takeoff-request"){
   if(hasCallsign(text,state)&&/take ?off/.test(text)&&(text.includes("request")||text.includes("ready")||text.includes("departure"))&&state.taxiClearance){state.stage="takeoff-readback";return say("SKYFORGE 01, runway "+state.runway+", cleared for take-off. Read back the runway and clearance.");}
