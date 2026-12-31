@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { updateLateralPosition, classifyGroundContact, scoreTrainingHit, projectileProgress } from "../flight-systems.js";
+import { updateLateralPosition, classifyGroundContact, scoreTrainingHit, projectileProgress, groundBrakingRate } from "../flight-systems.js";
 
 test("runway-aligned aircraft keeps its centreline offset",()=>{
  const f={speed:180,heading:90,lateralOffset:0};
@@ -33,4 +33,10 @@ test("projectile progress is clamped between launch and impact",()=>{
  assert.equal(projectileProgress(0,1),0);
  assert.equal(projectileProgress(.5,1),.5);
  assert.equal(projectileProgress(2,1),1);
+});
+
+test("combined wheel brakes and airbrake target a gradual ten-second high-speed stop",()=>{
+ assert.equal(groundBrakingRate(760,{wheelBrake:true,airbrake:true}),76);
+ assert.equal(groundBrakingRate(760,{wheelBrake:true,airbrake:false}),60);
+ assert.ok(groundBrakingRate(760,{wheelBrake:false,airbrake:true})>0);
 });
