@@ -22,7 +22,7 @@ if (THREE) {
 }
 import { stepAdvancedFlight } from "./advanced-flight.js";
 import { createFrameStepper } from "./frame-pacing.js";
-import { updateLateralPosition, classifyGroundContact, scoreTrainingHit, groundBrakingRate, pitchCommand } from "./flight-systems.js";
+import { updateLateralPosition, classifyLandingSafety, scoreTrainingHit, groundBrakingRate, pitchCommand } from "./flight-systems.js";
 import { assessMission, MISSIONS, AIRCRAFT_PROFILES, AIRPORTS } from "./advanced-systems.js";
 
 const $ = (s, root=document) => root.querySelector(s);
@@ -668,12 +668,14 @@ function stepFlight(dt){
 }
 function updateGroundState(dt){
  const f=flight;if(!f)return true;const runwayHeading={tezu:90,highland:40,coast:180,desert:130,carrier:90}[localStorage.getItem("skyforge-selected-airport")||"tezu"]||90;updateLateralPosition(f,dt,runwayHeading);if(sim?.jet)sim.jet.position.x=f.lateralOffset||0;
- const airportId=localStorage.getItem("skyforge-selected-airport")||"tezu";const contact=classifyGroundContact(f,{runwayHalfWidth:airportId==="carrier"?14:6.5});
+ const airportId=localStorage.getItem("skyforge-selected-airport")||"tezu";const maxTouchdownSpeed=airportId==="carrier"?320:Math.max(240,(Number(f.aircraftProfile?.stallKmh)||175)*1.65);const contact=classifyLandingSafety(f,{runwayHalfWidth:airportId==="carrier"?14:6.5,landingClearance:!!window.__skyforgeATCState?.landingClearance,maxTouchdownSpeed,maxSinkRate:8});
  if(contact==="gear-up"){crashFlight("LANDING GEAR RETRACTED AT TOUCHDOWN");return true}
  if(contact==="off-runway"){crashFlight("AIRCRAFT TOUCHED DOWN OUTSIDE THE RUNWAY");return true}
- if(contact==="runway"&&!window.__skyforgeATCState?.landingClearance){crashFlight("UNAUTHORIZED LANDING — ATC LANDING CLEARANCE REQUIRED");return true}
- if(contact==="runway"&&!f.touchdown){f.touchdown={validRunway:true,speed:f.speed,heading:f.heading,vertical:f.vertical,gear:f.gear,lateralOffset:Math.abs(f.lateralOffset||0)};}
- if(contact==="runway"&&f.speed<85&&f.time>12){finishFlight();return true}
+ if(contact==="unauthorized"){crashFlight("UNAUTHORIZED LANDING — ATC LANDING CLEARANCE REQUIRED");return true}
+ if(contact==="hard-landing"){crashFlight("HARD LANDING — EXCESSIVE DESCENT RATE AT TOUCHDOWN");return true}
+ if(contact==="excessive-speed"){crashFlight("EXCESSIVE TOUCHDOWN SPEED — RUNWAY OVERRUN RISK");return true}
+ if(contact==="safe"&&!f.touchdown){f.touchdown={validRunway:true,speed:f.speed,heading:f.heading,vertical:f.vertical,gear:f.gear,lateralOffset:Math.abs(f.lateralOffset||0)};}
+ if(contact==="safe"&&f.speed<85&&f.time>12){finishFlight();return true}
  return false;
 }
 function crashFlight(reason){
