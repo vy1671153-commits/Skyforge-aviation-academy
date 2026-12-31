@@ -1,5 +1,19 @@
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";
+// Load the optional 3D engine defensively. If the CDN is unavailable (common on
+// older browsers or restricted networks), the academy UI must still start.
+let THREE = null;
+let OrbitControls = null;
+let threeLoadError = null;
+try {
+ const [threeModule, controlsModule] = await Promise.all([
+  import("https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"),
+  import("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js")
+ ]);
+ THREE = threeModule;
+ OrbitControls = controlsModule.OrbitControls;
+} catch (error) {
+ threeLoadError = error;
+ console.warn("SKYFORGE 3D engine could not be loaded; starting the academy in 2D mode.", error);
+}
 import { stepAdvancedFlight } from "./advanced-flight.js";
 
 const $ = (s, root=document) => root.querySelector(s);
@@ -54,6 +68,10 @@ function applyLivery(jet,livery={},baseColor=0x9eafbd){
 }
 function createScene(host,opts={}){
  if(!host)return;
+ if(!THREE||!OrbitControls){
+  host.innerHTML="<div class='sf-webgl-fallback'><div>3D GRAPHICS UNAVAILABLE</div><p>The aviation academy is still available. The 3D engine could not load from the network. Check your connection or try a modern browser, then refresh.</p></div>";
+  return null;
+ }
  try{const scene=new THREE.Scene();scene.background=new THREE.Color(opts.night?0x030914:opts.sky?0x173b58:0x091827);scene.fog=new THREE.Fog(opts.night?0x030914:0x091827,35,170);
  const camera=new THREE.PerspectiveCamera(55,1,.1,500);camera.position.set(opts.follow?0:8,opts.follow?4:6,opts.follow?10:11);
  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"low-power"});renderer.setPixelRatio(Math.min(devicePixelRatio||1,opts.low?1:1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;host.appendChild(renderer.domElement);
