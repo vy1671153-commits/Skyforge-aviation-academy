@@ -11,7 +11,8 @@ service cloud.firestore {
         && p.heading is number && p.heading >= 0 && p.heading < 360
         && p.speed is number && p.speed >= 0 && p.speed <= 1500
         && p.altitude is number && p.altitude >= 0 && p.altitude <= 20000
-        && p.aircraftIndex is int && p.aircraftIndex >= 0 && p.aircraftIndex <= 7\n        && p.updatedAt is number;
+        && p.aircraftIndex is int && p.aircraftIndex >= 0 && p.aircraftIndex <= 7
+        && p.updatedAt is number;
     }
     match /globalPilots/{uid} {
       allow read: if signedIn();
