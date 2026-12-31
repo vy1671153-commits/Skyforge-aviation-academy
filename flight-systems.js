@@ -10,7 +10,7 @@ export function classifyGroundContact(f,{runwayHalfWidth=6.5,contactHeight=.05}=
  if(!f||Number(f.alt)>contactHeight)return "airborne";
  const speed=Math.max(0,Number(f.speed)||0);
  // Detect an unsafe high-speed ground run even before the aircraft has formally lifted off.
- if(!f.hasTakenOff&&speed<80)return "ground";
+ if(!f.hasTakenOff&&speed<80)return "airborne";
  if(!f.gear)return "gear-up";
  if(Math.abs(Number(f.lateralOffset)||0)>runwayHalfWidth)return "off-runway";
  return f.hasTakenOff?"runway":"ground";
