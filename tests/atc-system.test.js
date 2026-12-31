@@ -18,6 +18,15 @@ test("ATC requires start-up request, verification word, squawk readback and taxi
  const r=processATCMessage(s,"SKYFORGE 01, taxi to runway 09 via Alpha, hold short runway 09");
  assert.equal(r.launch,true);assert.equal(s.taxiClearance,true);
 });
+test("ATC rejects a taxi readback that omits the assigned taxiway Alpha",()=>{
+ const s=createATCState();
+ processATCMessage(s,"SKYFORGE 01, request start-up clearance, codeword ORBIT");
+ processATCMessage(s,"SKYFORGE 01, start-up approved, squawk 4271");
+ processATCMessage(s,"SKYFORGE 01, request taxi to runway 09");
+ processATCMessage(s,"SKYFORGE 01, taxi to runway 09, hold short runway 09");
+ assert.equal(s.taxiClearance,false);
+ assert.equal(s.stage,"taxi-readback");
+});
 test("incorrect taxi readback does not grant taxi clearance",()=>{
  const s=createATCState();
  processATCMessage(s,"SKYFORGE 01, request start-up clearance, codeword ORBIT");
