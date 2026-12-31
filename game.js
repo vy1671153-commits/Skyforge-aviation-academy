@@ -1,5 +1,19 @@
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
-import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";
+// Load the optional 3D engine defensively. If a CDN is unavailable or blocked,
+// the core academy still starts and uses its non-WebGL fallback instead of a blank screen.
+let THREE = null;
+let OrbitControls = null;
+try {
+  THREE = await import("https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js");
+} catch (error) {
+  console.warn("SKYFORGE: Three.js CDN unavailable; starting without 3D graphics.", error);
+}
+if (THREE) {
+  try {
+    ({ OrbitControls } = await import("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js"));
+  } catch (error) {
+    console.warn("SKYFORGE: OrbitControls unavailable; 3D preview will use fixed camera.", error);
+  }
+}
 import { stepAdvancedFlight } from "./advanced-flight.js";
 
 const $ = (s, root=document) => root.querySelector(s);
@@ -65,7 +79,7 @@ function createScene(host,opts={}){
  for(const x of [-7.3,7.3])for(let i=0;i<18;i++){const lamp=new THREE.Mesh(new THREE.SphereGeometry(.13,8,8),new THREE.MeshBasicMaterial({color:opts.night?0xffd46b:0x65dbea}));lamp.position.set(x,-.1,55-i*9);scene.add(lamp);if(opts.night){const l=new THREE.PointLight(0xffc76a,1.5,9);l.position.copy(lamp.position);scene.add(l)}}
  const jet=makeJet(opts.jetColor||0x9eafbd);scene.add(jet);
  const targets=[];if(opts.targets){for(let i=0;i<5;i++){const target=new THREE.Mesh(new THREE.IcosahedronGeometry(1.3,1),new THREE.MeshStandardMaterial({color:0xe18b53,emissive:0x411b0b}));target.position.set((i%2?1:-1)*(18+i*8),5,-65-i*28);scene.add(target);targets.push(target)}}
- let controls=null;if(!opts.follow){controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.autoRotate=true;controls.autoRotateSpeed=.5}
+ let controls=null;if(!opts.follow&&OrbitControls){controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.autoRotate=true;controls.autoRotateSpeed=.5}
  let w=host.clientWidth,h=host.clientHeight;const resize=()=>{w=Math.max(host.clientWidth,1);h=Math.max(host.clientHeight,1);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)};const ro=typeof ResizeObserver!=="undefined"?new ResizeObserver(resize):null;if(ro)ro.observe(host);else window.addEventListener("resize",resize);resize();
  let disposed=false,raf;function loop(){if(disposed)return;raf=requestAnimationFrame(loop);if(controls)controls.update();renderer.render(scene,camera)}loop();
  const cleanup=()=>{disposed=true;cancelAnimationFrame(raf);ro?.disconnect();if(!ro)window.removeEventListener("resize",resize);controls?.dispose();renderer.dispose();host.replaceChildren()};
@@ -73,6 +87,7 @@ function createScene(host,opts={}){
  }catch(error){console.warn("SKYFORGE 3D unavailable; continuing in safe 2D mode.",error);host.innerHTML="<div class='sf-webgl-fallback'><div>3D GRAPHICS UNAVAILABLE</div><p>SKYFORGE will continue without the 3D preview. Try Low graphics or a browser with WebGL enabled.</p></div>";return null}
 }
 function applySceneryPreset(scene,type){
+ if(!scene)return;
  const old=scene.getObjectByName("sfScenery");if(old)scene.remove(old);if(!type||type==="standard")return;
  const group=new THREE.Group();group.name="sfScenery";
  const palette={alpine:[0x506b68,0xd6e4e8],coastal:[0x17627c,0x4b8272],desert:[0x9b744e,0xd2b078],city:[0x303d50,0x697b8a]};
@@ -81,6 +96,7 @@ function applySceneryPreset(scene,type){
  scene.add(group);scene.background.setHex(type==="coastal"?0x6aa2bb:type==="desert"?0xb98d5d:type==="city"?0x5e7082:0x7592a0);
 }
 function applyWeatherVisuals(scene,type){
+ if(!scene)return;
  const colors={calm:0x091827,cloudy:0x4b5968,crosswind:0x486779,rain:0x344b5e,fog:0x9aa9b4,turbulence:0x3c4d5c};
  scene.background.setHex(colors[type]||colors.calm);scene.fog.color.setHex(colors[type]||colors.calm);scene.fog.near=type==="fog"?5:35;scene.fog.far=type==="fog"?65:type==="rain"?105:170;
  const old=scene.getObjectByName("sfWeatherFx");if(old)scene.remove(old);
