@@ -25,7 +25,7 @@ export function aeroCoefficients(aoaDeg,flaps=0,gear=false){
   const cd=cd0+.052*cl*cl+stall*.16;
   return {cl,cd,stall};
 }
-export function stepAdvancedFlight(f,dt,{pitchInput=0,rollInput=0,yawInput=0,sim=null}={}){
+export function stepAdvancedFlight(f,dt,{pitchInput=0,rollInput=0,yawInput=0,sim=null,takeoffAllowed=true}={}){
   const w=WEATHER[f.weather]??WEATHER.calm,atm=atmosphere(f.alt,f.weather);
   const mass=9000,wingArea=28,gravity=9.80665,thrustMax=76000;
   const oldSpeed=Math.max(0,(Number(f.speed)||0)/3.6);
@@ -49,6 +49,7 @@ export function stepAdvancedFlight(f,dt,{pitchInput=0,rollInput=0,yawInput=0,sim
   if(f.brake&&f.alt<3)accel-=3.2;
   f.speed=clamp((oldSpeed+accel*dt)*3.6,0,900);
   f.vertical=airSpeed*Math.sin(gammaNew);
+  if((f.alt||0)<3&&!f.hasTakenOff&&!takeoffAllowed){f.vertical=0;f.flightPathAngle=0}
   f.alt=Math.max(0,(f.alt||0)+f.vertical*dt);
   const bank=(f.roll||0)*Math.PI/180;
   const turnRate=airSpeed>8?gravity*Math.tan(bank)/airSpeed:0;
