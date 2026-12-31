@@ -1,6 +1,6 @@
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 export function updateLateralPosition(f,dt,runwayHeading=90){
- const speed=Math.max(0,Number(f.groundSpeed??f.speed)||0)/3.6;
+ const speed=Math.max(0,Number(f.groundSpeed??f.speed)||0)*.012;
  const track=Number(f.groundTrack??f.heading??runwayHeading);
  const delta=((track-runwayHeading+540)%360)-180;
  f.lateralOffset=(Number(f.lateralOffset)||0)+speed*Math.sin(delta*Math.PI/180)*Math.max(0,Number(dt)||0);
