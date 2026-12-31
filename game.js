@@ -306,7 +306,7 @@ function addAirportEnvironment(scene,night=false,airportId="tezu"){
 function addNaturalAirportBackdrop(scene,night=false,quality="medium",airportId="tezu"){
  const group=new THREE.Group();group.name="sfNaturalBackdrop";
  // A continuous, gently rolling terrain mesh replaces the flat empty horizon.
- const verts=[],cols=[],indices=[],low=quality==="low",high=quality==="high",nx=low?52:high?144:96,nz=low?58:high?160:112;
+ const verts=[],cols=[],indices=[],low=quality==="low",high=quality==="high"||quality==="ultra",nx=low?52:high?144:96,nz=low?58:high?160:112;
  for(let iz=0;iz<=nz;iz++)for(let ix=0;ix<=nx;ix++){
   const x=-150+ix*(300/nx),z=-220+iz*(360/nz);
   const edge=Math.max(0,Math.min(1,(Math.abs(x)-8)/34)),side=edge*edge*(3-2*edge),broad=Math.sin(x*.027+z*.013)*.5+Math.cos(z*.021-x*.019)*.5,detail=Math.sin(x*.083+z*.057)*.5+Math.cos(z*.071-x*.049)*.5,ridge=Math.pow(Math.max(0,Math.sin(Math.abs(x)*.047+z*.014)),1.35);
