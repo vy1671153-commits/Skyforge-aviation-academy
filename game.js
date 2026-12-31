@@ -91,6 +91,12 @@ function updateEngineEffects(){
  if(!sim?.jet?.userData.engineFlames||!flight)return;const power=flight.engine?flight.throttle:0;
  for(let i=0;i<sim.jet.userData.engineFlames.length;i++){const flame=sim.jet.userData.engineFlames[i],core=i%2===1;flame.visible=power>.3;flame.material.opacity=flame.visible?(core ? 0.45 : 0.28+power*.65):0;flame.scale.setScalar(core ? 0.65+power*.55 : 0.55+power*1.15)}
 }
+function updateGearVisuals(j,f){
+ if(!j||!f)return;const tr=f.gearTransition;let down=f.gear?1:0;
+ if(tr){const t=THREE.MathUtils.clamp((performance.now()-tr.start)/2000,0,1),ease=t*t*(3-2*t);down=(tr.from?1:0)+((tr.to?1:0)-(tr.from?1:0))*ease;if(t>=1)f.gearTransition=null}
+ if(j.userData.gearParts){for(const part of j.userData.gearParts){part.position.y=-.08-.55*down;part.scale.setScalar(.72+.28*down)}}
+ if(j.userData.gearNodes){for(const part of j.userData.gearNodes)part.visible=down>.12}
+}
 function makeJet(color=0x9eafbd){
  const g=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color,metalness:.58,roughness:.38}),dark=new THREE.MeshStandardMaterial({color:0x172c40,metalness:.62,roughness:.38}),glass=new THREE.MeshPhysicalMaterial({color:0x397f9a,metalness:.35,roughness:.12,transparent:true,opacity:.28,clearcoat:1,clearcoatRoughness:.08});
  const add=(geo,m,p,r)=>{const o=new THREE.Mesh(geo,m);if(m===mat)o.userData.paintable=true;o.position.set(...p);if(r)o.rotation.set(...r);o.castShadow=true;o.receiveShadow=true;g.add(o);return o};
@@ -145,7 +151,7 @@ function loadRealAircraft(sim,baseColor=0x9eafbd){
   if(!template||!sim.scene||!sim.jet||!sim.renderer?.domElement?.isConnected)return;
   const model=template.clone(true),bounds=new THREE.Box3().setFromObject(template),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3()),scale=5.8/(Math.max(size.x,size.z)||1);
   model.scale.setScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
-  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.metalness=Math.min(.75,o.material.metalness??.35);o.material.roughness=Math.max(.28,o.material.roughness??.5)}}});
+  const gearNodes=[];model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.metalness=Math.min(.75,o.material.metalness??.35);o.material.roughness=Math.max(.28,o.material.roughness??.5)}}if(/gear|wheel|tyre|tire/i.test(o.name))gearNodes.push(o)});model.userData.gearNodes=gearNodes;
   const old=sim.jet,pos=old.position.clone(),rot=old.rotation.clone();sim.scene.remove(old);model.position.add(pos);model.rotation.x+=rot.x;model.rotation.y+=rot.y;model.rotation.z+=rot.z;model.userData.isRealAircraft=true;model.name="F-15 Eagle · textured CC0 model";addCockpitInterior(model);addEngineEffects(model);sim.scene.add(model);sim.jet=model;
   applyLivery(model,readLivery(),baseColor);
  });
@@ -453,7 +459,7 @@ function stepFlight(dt){
  const yawInput=(k.yawRight||key("e")?1:0)-(k.yawLeft||key("q")?1:0);
  if(!f.autopilot){if(f.physicsMode!=="advanced"){f.pitch=THREE.MathUtils.clamp(f.pitch+pitchInput*dt*32,-35,35);f.roll=THREE.MathUtils.clamp(f.roll+rollInput*dt*55,-65,65)}f.yaw+=yawInput*dt*25}
  else{f.pitch*=.97;f.roll*=.97}
- if(sim?.jet?.userData.gearParts){const tr=f.gearTransition;let down=f.gear?1:0;if(tr){const t=THREE.MathUtils.clamp((performance.now()-tr.start)/2000,0,1),ease=t*t*(3-2*t);down=(tr.from?1:0)+((tr.to?1:0)-(tr.from?1:0))*ease;if(t>=1)f.gearTransition=null}for(const part of sim.jet.userData.gearParts){part.position.y=-.08-.55*down;part.scale.setScalar(.72+.28*down)}}
+ if(sim?.jet)updateGearVisuals(sim.jet,f);
  if(f.physicsMode==="advanced"){if(key("shift"))f.throttle=Math.min(1,f.throttle+dt*.3);if(key("control"))f.throttle=Math.max(0,f.throttle-dt*.3);stepAdvancedFlight(f,dt,{pitchInput:f.autopilot?0:pitchInput,rollInput:f.autopilot?0:rollInput,yawInput:f.autopilot?0:yawInput,sim});if(updateGroundState(dt))return;return}
  if(key("shift"))f.throttle=Math.min(1,f.throttle+dt*.3);if(key("control"))f.throttle=Math.max(0,f.throttle-dt*.3);
  const speedTarget=f.engine?f.throttle*760:0;const drag=f.airbrake?.8:1;f.speed+=(speedTarget*drag-f.speed)*dt*.22;if(f.brake&&f.alt<3)f.speed=Math.max(0,f.speed-dt*95);
@@ -466,7 +472,7 @@ function stepFlight(dt){
  f.fuel=Math.max(0,f.fuel-dt*(.012+f.throttle*.045));
  f.time+=dt;f.score+=dt*(f.speed>170?1:0);
  
- if(sim){const j=sim.jet;if(j.userData.gearParts){const tr=f.gearTransition;let down=f.gear?1:0;if(tr){const t=THREE.MathUtils.clamp((performance.now()-tr.start)/2000,0,1),ease=t*t*(3-2*t);down=(tr.from?1:0)+((tr.to?1:0)-(tr.from?1:0))*ease;if(t>=1)f.gearTransition=null}for(const part of j.userData.gearParts){part.position.y=-.08-.55*down;part.scale.setScalar(.72+.28*down)}}j.position.y=2+f.alt*.003;j.rotation.z=-f.roll*Math.PI/180*.45;// Positive pitch is nose-up; the aircraft model points along local +Z.
+ if(sim){const j=sim.jet;updateGearVisuals(j,f);j.position.y=2+f.alt*.003;j.rotation.z=-f.roll*Math.PI/180*.45;// Positive pitch is nose-up; the aircraft model points along local +Z.
  j.rotation.x=-f.pitch*Math.PI/180*.35;j.rotation.y=Math.PI+f.heading*Math.PI/180*.1;
  }
  if(updateGroundState(dt))return;
