@@ -30,3 +30,12 @@ export function groundBrakingRate(speed,{wheelBrake=false,airbrake=false}={}){
  if(wheelBrake)return airbrake?76:60;
  return airbrake?Math.min(28,v*.036):0;
 }
+
+
+// Conventional control mapping: pull back (stick toward pilot) is positive/nose-up;
+// push forward (stick away from pilot) is negative/nose-down. Screen Y is positive downward.
+export function pitchCommand({pullBack=false,pushForward=false,joystickY=0}={}){
+ const keyboard=(pullBack?1:0)-(pushForward?1:0);
+ const stick=Math.max(-1,Math.min(1,Number(joystickY)||0));
+ return Math.max(-1,Math.min(1,keyboard+stick));
+}
