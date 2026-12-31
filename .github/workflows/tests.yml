@@ -25,6 +25,7 @@ jobs:
           curl --fail --silent --show-error "$base/tests/frame-pacing.test.js" -o tests/frame-pacing.test.js
           curl --fail --silent --show-error "$base/functions/index.js" -o functions/index.js
       - run: node --check game.js
+      - run: node --check frame-pacing.js
       - run: node --check advanced-flight.js
       - run: node --check expansion.js
       - run: node --check cloud-multiplayer.js
