@@ -38,3 +38,19 @@
 .home-photo-caption{position:absolute;z-index:2;left:16px;right:16px;bottom:13px;display:flex;justify-content:space-between;gap:8px;color:#e4edf4;font-size:8px;letter-spacing:1.3px;text-shadow:0 1px 5px #000}
 .home-photo-caption span{color:#a9bdcc;font-size:7px}
 @media(max-width:900px){.home-jet{left:0;opacity:1}.home-hangar-photo{object-position:center 40%}.home-photo-caption{font-size:7px}}
+
+/* Flight deck realism and real aircraft photo cards. */
+.sf-jet-photo{height:150px!important;position:relative;overflow:hidden;background:#081725!important;border:1px solid rgba(125,174,198,.22)}
+.sf-jet-photo img{width:100%;height:100%;object-fit:cover;object-position:center 44%;display:block;filter:contrast(1.05) saturate(.92);transition:transform .35s,filter .35s}
+.jet-card:hover .sf-jet-photo img{transform:scale(1.055);filter:contrast(1.08) saturate(1.1)}
+.sf-jet-photo:after{content:"";position:absolute;inset:35% 0 0;background:linear-gradient(180deg,transparent,rgba(3,10,18,.76));pointer-events:none}
+.sf-jet-photo-caption{position:absolute;z-index:2;bottom:7px;left:9px;color:#d7edf5;font-size:7px;letter-spacing:1.1px;text-shadow:0 1px 4px #000}
+.sf-jet-photo-fallback{background:radial-gradient(ellipse at 50% 70%,#29485c,#081725 70%)}
+.sf-jet-photo-fallback:before{content:"✈";position:absolute;inset:0;display:grid;place-items:center;color:#b8d5e4;font-size:42px}
+.home-hangar-photo{object-position:center 52%;filter:contrast(1.08) saturate(1.04)}
+.home-jet:after{background:linear-gradient(90deg,rgba(4,13,23,.12),transparent 34%),linear-gradient(0deg,rgba(3,10,18,.76),transparent 42%)}
+.home-photo-caption{background:linear-gradient(90deg,rgba(3,10,18,.72),transparent);padding:8px 10px}
+.sf-hangar-nameplate strong{font-size:clamp(15px,2vw,23px)}
+/* Cockpit is framed as a forward-looking pilot view, not an external chase shot. */
+@media(max-width:900px){.sf-jet-photo{height:125px!important}}
+@media(max-width:580px){.sf-jet-photo{height:112px!important}.sf-jet-photo-caption{font-size:6px}}
