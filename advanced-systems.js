@@ -58,7 +58,7 @@ export function nextAdaptiveQuality(current,fps){
 export function assessMission(missionId,f={}){
  const atc=f.atc||{},touch=f.touchdown||{};
  const headingError=Math.abs(((Number(touch.heading??f.heading)-90+540)%360)-180);
- const touchdown=!!f.landed&&touch.validRunway!==false;
+ const touchdown=!!f.landed&&touch.validRunway===true;
  const checks={
   emergency:[
    Number(touch.speed??f.speed)>0&&Number(touch.speed??f.speed)<=420,
