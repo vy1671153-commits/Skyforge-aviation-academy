@@ -492,20 +492,43 @@ function updateFlightCamera(dt=1/60){
  else{eye=local(0,2.2,13);target=local(0,.05,0)}
  const cameraBlend=1-Math.exp(-18*Math.max(0,dt));sim.camera.position.lerp(eye,cameraBlend);sim.camera.up.set(0,1,0).applyQuaternion(j.quaternion);sim.camera.lookAt(target);
 }
-function updateRemotePilots(){
+function createRemotePilotLabel(name){
+ const canvas=document.createElement("canvas");canvas.width=512;canvas.height=128;
+ const ctx=canvas.getContext("2d");ctx.fillStyle="rgba(3,13,24,.82)";ctx.fillRect(8,12,496,104);
+ ctx.strokeStyle="#54d9e8";ctx.lineWidth=5;ctx.strokeRect(8,12,496,104);
+ ctx.fillStyle="#e8f8ff";ctx.font="bold 42px Arial";ctx.textAlign="center";ctx.textBaseline="middle";
+ ctx.fillText(String(name||"GUEST PILOT").slice(0,22).toUpperCase(),256,64);
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+ const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false}));
+ sprite.scale.set(5.2,1.3,1);sprite.position.set(0,3.1,0);return sprite;
+}
+function updateRemotePilots(dt=1/60){
  if(!sim?.scene)return;
  if(!sim.remotePilots)sim.remotePilots=new Map();
- const peers=window.__skyforgeRemotePilots||[],active=new Set();
+ const peers=(window.__skyforgeRemotePilots||[]).slice(0,24),active=new Set();
+ const blend=1-Math.exp(-Math.max(.001,Math.min(.1,dt))*5);
  for(const peer of peers){
   const pose=peer.pose;if(!pose||Date.now()-Number(pose.updatedAt||0)>7000)continue;
   active.add(peer.id);let aircraft=sim.remotePilots.get(peer.id);
-  if(!aircraft){aircraft=makeJet(0x4aa7bb);aircraft.scale.setScalar(.52);aircraft.userData.remotePilot=true;sim.scene.add(aircraft);sim.remotePilots.set(peer.id,aircraft)}
-  aircraft.visible=true;aircraft.position.set(Number(pose.x)||0,Number(pose.y)||2,(Number(pose.z)||0)+6);
-  aircraft.rotation.y=Math.PI+(Number(pose.heading)||0)*Math.PI/180*.1;
-  aircraft.rotation.z=0;
+  if(!aircraft){
+   aircraft=makeJet(0x4aa7bb);aircraft.scale.setScalar(.52);aircraft.userData.remotePilot=true;
+   aircraft.userData.nameLabel=createRemotePilotLabel(peer.displayName);aircraft.add(aircraft.userData.nameLabel);
+   aircraft.userData.targetPosition=new THREE.Vector3();aircraft.userData.targetYaw=0;
+   sim.scene.add(aircraft);sim.remotePilots.set(peer.id,aircraft);
+  }
+  aircraft.userData.targetPosition.set(Number(pose.x)||0,Number(pose.y)||2,(Number(pose.z)||0)+6);
+  aircraft.userData.targetYaw=Math.PI+(Number(pose.heading)||0)*Math.PI/180*.1;
+  aircraft.position.lerp(aircraft.userData.targetPosition,blend);
+  const yaw=aircraft.rotation.y,target=aircraft.userData.targetYaw;
+  const delta=Math.atan2(Math.sin(target-yaw),Math.cos(target-yaw));
+  aircraft.rotation.y=yaw+delta*blend;aircraft.rotation.z=0;
+  aircraft.userData.nameLabel.visible=flight?.cameraMode!=="cockpit";
  }
- for(const [id,aircraft] of sim.remotePilots){if(!active.has(id)){sim.scene.remove(aircraft);sim.remotePilots.delete(id)}}
+ for(const [id,aircraft] of sim.remotePilots){
+  if(!active.has(id)){sim.scene.remove(aircraft);aircraft.traverse?.(node=>{node.geometry?.dispose?.();if(node.material){for(const value of Object.values(node.material))value?.isTexture&&value.dispose?.();node.material.dispose?.()}});sim.remotePilots.delete(id)}
+ }
 }
+
 function runFlightLoop(){cancelAnimationFrame(simRAF);if(!sim?.setFrameCallback)return;const advancePhysics=createFrameStepper(dt=>{if(flight&&!flight.paused)stepFlight(dt)},{fixedStep:1/60,maxFrameDelta:.05,maxSteps:4});sim.setFrameCallback((dt)=>{if(!flight||flight.paused)return;advancePhysics(dt);if(!flight||!sim)return;const groundTravel=flight.speed*dt*.012;
  if(groundTravel>0){
   if(sim.runwayGroup){sim.runwayGroup.position.z+=groundTravel;if(sim.runwayGroup.position.z>85)sim.runwayGroup.position.z-=170}
@@ -513,7 +536,7 @@ function runFlightLoop(){cancelAnimationFrame(simRAF);if(!sim?.setFrameCallback)
   if(sim.naturalBackdrop){sim.naturalBackdrop.position.z+=groundTravel*.35;if(sim.naturalBackdrop.position.z>140)sim.naturalBackdrop.position.z-=360}
  }
  if(sim.route&&flight.mode==="route"){for(const gate of sim.route.markers){if(gate.visible){gate.position.z+=flight.speed*dt*.035;if(gate.position.z>7){gate.visible=false;sim.route.passed++;flight.score+=150;toast("Navigation gate "+sim.route.passed+"/3 passed · +150 score")}}}sim.route.destination.position.z+=flight.speed*dt*.035}
- if(flight.mode==="airstrike"&&(keys[" "]||held.practiceGun)&&flight.time>=(flight.nextGunAt||0)){fireTrainingAmmo("gun");flight.nextGunAt=flight.time+.14}updateTrainingVisuals(dt);updateEngineEffects();updateFlightCamera(dt);updateRemotePilots();window.__skyforgeCloudPublishPose?.({x:flight.worldX||0,y:2+(flight.alt||0)*.003,z:flight.worldZ||0,heading:flight.heading,speed:flight.speed,altitude:flight.alt});renderTelemetry();});}
+ if(flight.mode==="airstrike"&&(keys[" "]||held.practiceGun)&&flight.time>=(flight.nextGunAt||0)){fireTrainingAmmo("gun");flight.nextGunAt=flight.time+.14}updateTrainingVisuals(dt);updateEngineEffects();updateFlightCamera(dt);updateRemotePilots(dt);window.__skyforgeCloudPublishPose?.({x:flight.worldX||0,y:2+(flight.alt||0)*.003,z:flight.worldZ||0,heading:flight.heading,speed:flight.speed,altitude:flight.alt});renderTelemetry();});}
 function updateMissionTracking(f,previousHeading){
  f.maxAltitude=Math.max(Number(f.maxAltitude)||0,Number(f.alt)||0);
  const delta=Math.abs(((Number(f.heading)-Number(previousHeading)+540)%360)-180);
@@ -533,7 +556,7 @@ function stepFlight(dt){
  if(!f.autopilot){if(f.physicsMode!=="advanced"){f.pitch=THREE.MathUtils.clamp(f.pitch+pitchInput*dt*32,-35,35);f.roll=THREE.MathUtils.clamp(f.roll+rollInput*dt*55,-65,65)}f.yaw+=yawInput*dt*25}
  else{f.pitch*=.97;f.roll*=.97}
  if(sim?.jet)updateGearVisuals(sim.jet,f);
- if(f.physicsMode==="advanced"){if(key("shift"))f.throttle=Math.min(1,f.throttle+dt*.3);if(key("control"))f.throttle=Math.max(0,f.throttle-dt*.3);const previousHeading=f.heading;stepAdvancedFlight(f,dt,{pitchInput:f.autopilot?0:pitchInput,rollInput:f.autopilot?0:rollInput,yawInput:f.autopilot?0:yawInput,sim,takeoffAllowed:!!window.__skyforgeATCState?.takeoffClearance});updateMissionTracking(f,previousHeading);{const h=(f.heading-90)*Math.PI/180,ds=(f.speed/3.6)*dt*.05;f.worldX=(f.worldX||0)+Math.sin(h)*ds;f.worldZ=(f.worldZ||0)+Math.cos(h)*ds}updateRemotePilots();if(updateGroundState(dt))return;return}
+ if(f.physicsMode==="advanced"){if(key("shift"))f.throttle=Math.min(1,f.throttle+dt*.3);if(key("control"))f.throttle=Math.max(0,f.throttle-dt*.3);const previousHeading=f.heading;stepAdvancedFlight(f,dt,{pitchInput:f.autopilot?0:pitchInput,rollInput:f.autopilot?0:rollInput,yawInput:f.autopilot?0:yawInput,sim,takeoffAllowed:!!window.__skyforgeATCState?.takeoffClearance});updateMissionTracking(f,previousHeading);{const h=(f.heading-90)*Math.PI/180,ds=(f.speed/3.6)*dt*.05;f.worldX=(f.worldX||0)+Math.sin(h)*ds;f.worldZ=(f.worldZ||0)+Math.cos(h)*ds}updateRemotePilots(dt);if(updateGroundState(dt))return;return}
  if(key("shift"))f.throttle=Math.min(1,f.throttle+dt*.3);if(key("control"))f.throttle=Math.max(0,f.throttle-dt*.3);
  const brakingOnGround=f.brake&&f.alt<3;if(brakingOnGround){f.throttle=0;f.speed=Math.max(0,f.speed-dt*groundBrakingRate(f.speed,{wheelBrake:true,airbrake:!!f.airbrake}))}else{const speedTarget=f.engine?f.throttle*760:0;f.speed+=(speedTarget-f.speed)*dt*.22;if(f.airbrake&&f.alt<3)f.speed=Math.max(0,f.speed-dt*groundBrakingRate(f.speed,{airbrake:true}))}
  const lift=Math.max(0,(f.speed-110)/300)*Math.max(.15,Math.cos(f.pitch*Math.PI/180));
