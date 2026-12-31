@@ -8,5 +8,5 @@ export function createATCState(mode="routine",airportId="tezu"){
 const norm=s=>String(s||"").toLowerCase().replace(/[’']/g,"'").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
 const runwayReadback=(s,runway="09")=>{
  const words={"04":"zero four","09":"zero niner","13":"one three","18":"one eight"}[runway]||runway;
- return new RegExp("runway\\\\s*"+runway+"|runway "+words,"i").test(s);
+ return new RegExp("runway\\s*"+runway+"|runway "+words,"i").test(s);
 };
