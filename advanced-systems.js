@@ -85,7 +85,7 @@ export function assessMission(missionId,f={}){
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let buffer=createReplayBuffer(),recorder=null,perf={last:0,frames:0,fps:0,quality:"medium",samples:[]},selectedAirport=AIRPORTS.find(a=>a.id===localStorage.getItem("skyforge-selected-airport"))||AIRPORTS[0];
+let buffer=createReplayBuffer(),recorder=null,perf={last:0,frames:0,fps:0,quality:"medium",samples:[]},selectedAirport=AIRPORTS.find(a=>a.id===(typeof localStorage!=="undefined"?localStorage.getItem("skyforge-selected-airport"):"tezu"))||AIRPORTS[0];
 function getState(){return window.__skyforgeGetFlightState?.()||{}}
 function canvasRadar(canvas,f,nav){
  const ctx=canvas.getContext("2d");if(!ctx)return;const w=canvas.width,h=canvas.height,cx=w/2,cy=h/2,r=Math.min(w,h)*.43;
