@@ -1,7 +1,7 @@
 /* SKYFORGE deterministic training ATC. This is a fictional educational simulation,
    not a real ATC service or operational aviation communication system. */
 export function createATCState(mode="routine"){
- return {mode,callSign:"SKYFORGE 01",runway:"09",stage:"startup-request",taxiClearance:false,takeoffClearance:false,landingClearance:false,airborne:false,transcript:[]};
+ return {mode,callSign:"SKYFORGE 01",runway:"09",stage:"startup-request",taxiClearance:false,takeoffClearance:false,landingClearance:false,airborne:false,mayday:false,emergencyAcknowledged:false,transcript:[]};
 }
 const norm=s=>String(s||"").toLowerCase().replace(/[’']/g,"'").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
 const runwayReadback=s=>/runway\s*0?9|runway zero niner|runway niner/.test(s);
@@ -9,6 +9,26 @@ export function processATCMessage(state,message){
  const text=norm(message);
  if(!text)return {reply:"Say again. No readable transmission was received.",launch:false,accepted:false};
  const say=(reply,extra={})=>({reply,launch:false,accepted:true,...extra});
+ if(text.includes("mayday")){
+  state.mayday=true;state.emergencyAcknowledged=true;state.stage="emergency";
+  return say("SKYFORGE 01, MAYDAY acknowledged. Emergency priority granted. State the nature of the emergency, your position and intentions. Emergency services are standing by in this training scenario.",{emergency:true});
+ }
+ if(state.stage==="emergency"){
+  if((text.includes("landing")||text.includes("runway"))&&(text.includes("request")||text.includes("intend")||text.includes("emergency"))){
+   state.stage="emergency-landing-readback";
+   return say("SKYFORGE 01, emergency traffic. Runway 09, cleared to land. Read back the emergency landing clearance.");
+  }
+  return say("SKYFORGE 01, emergency priority maintained. Advise fuel remaining, aircraft status and landing intentions.");
+ }
+ if(state.stage==="emergency-landing-readback"){
+  if(text.includes("cleared")&&text.includes("land")&&runwayReadback(text)){
+   state.landingClearance=true;state.stage="emergency-landing-approved";
+   return say("Readback correct. Emergency landing clearance confirmed runway 09. Continue the approach and report runway vacated.");
+  }
+  return say("Repeat the emergency landing readback: cleared to land runway 09.");
+ }
+ if(state.stage==="emergency-landing-approved")return say("SKYFORGE 01, emergency priority remains active. Continue to the runway and advise when stopped.");
+
  if(state.stage==="startup-request"){
   if(text.includes("request")&&/(start up|startup|engine start)/.test(text)){state.stage="startup-readback";return say("SKYFORGE 01, start-up approved. Report ready for taxi. Read back start-up approval.");}
   return say("SKYFORGE 01, say again. Request start-up clearance using your call sign.");
