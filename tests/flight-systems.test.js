@@ -34,3 +34,21 @@ test("projectile progress is clamped between launch and impact",()=>{
  assert.equal(projectileProgress(.5,1),.5);
  assert.equal(projectileProgress(2,1),1);
 });
+
+test("ground braking rate distinguishes wheel brakes and airbrake",()=>{
+ assert.equal(groundBrakingRate(760,{wheelBrake:true,airbrake:true}),76);
+ assert.equal(groundBrakingRate(760,{wheelBrake:true}),60);
+ assert.ok(groundBrakingRate(760,{airbrake:true})>0);
+});
+test("pulling joystick back commands nose-up pitch",()=>{
+ assert.equal(pitchCommand({joystickY:1}),1);
+ assert.equal(pitchCommand({pullBack:true}),1);
+});
+test("pushing joystick forward commands nose-down pitch",()=>{
+ assert.equal(pitchCommand({joystickY:-1}),-1);
+ assert.equal(pitchCommand({pushForward:true}),-1);
+});
+test("pitch command remains bounded when keyboard and stick inputs combine",()=>{
+ assert.equal(pitchCommand({pullBack:true,joystickY:1}),1);
+ assert.equal(pitchCommand({pushForward:true,joystickY:-1}),-1);
+});
