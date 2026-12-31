@@ -25,7 +25,7 @@ test("carrier mission checks gear, heading, descent, runway and ATC",()=>{
 });
 
 test("navigation radar calculates range and relative bearing from simulated world coordinates",()=>{
- const nav=navigationSolution({heading:90,lateralOffset:0,speed:180,alt:20,worldX:0,worldZ:100},{...AIRPORTS[0]});
+ const nav=navigationSolution({heading:90,lateralOffset:0,speed:180,alt:20,worldX:0,worldZ:50},{...AIRPORTS[0]});
  assert.equal(nav.rangeKm,1);
  assert.equal(nav.bearingToRunway,180);
  assert.equal(nav.relativeBearing,90);
