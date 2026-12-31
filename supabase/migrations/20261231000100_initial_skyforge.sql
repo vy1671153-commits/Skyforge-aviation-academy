@@ -81,9 +81,9 @@ begin
   duration_seconds := coalesce((new.payload ->> 'durationSeconds')::numeric, 0);
   if duration_seconds < 10 or duration_seconds > 3600 then return new; end if;
   for p in select value from jsonb_array_elements(pts) loop
-    if (p ->> 't') !~ '^[0-9]+([.][0-9]+)?$'
-       or (p ->> 'alt') !~ '^[0-9]+([.][0-9]+)?$'
-       or (p ->> 'speed') !~ '^[0-9]+([.][0-9]+)?$' then return new; end if;
+    if coalesce(p ->> 't','') !~ '^[0-9]+([.][0-9]+)?$'
+       or coalesce(p ->> 'alt','') !~ '^[0-9]+([.][0-9]+)?$'
+       or coalesce(p ->> 'speed','') !~ '^[0-9]+([.][0-9]+)?$' then return new; end if;
     t := (p ->> 't')::numeric;
     alt := (p ->> 'alt')::numeric;
     speed := (p ->> 'speed')::numeric;
