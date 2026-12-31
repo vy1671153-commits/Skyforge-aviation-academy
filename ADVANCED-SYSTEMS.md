@@ -1,7 +1,7 @@
 # SKYFORGE advanced systems expansion
 
 All new systems are optional. Existing choices remain available:
-- The original **Classic flight model** remains the default and is still selectable.
+- The **Advanced aerodynamic flight model** is the recommended default; the original **Classic flight model** remains selectable.
 - **Calm / clear** remains the original weather option.
 - **Standard scenery** and **original aircraft paint** remain available.
 - Existing aircraft, hangar, 13-module academy, three flight modes, credits, rewards, 20 control actions, and original local progress store are retained.
