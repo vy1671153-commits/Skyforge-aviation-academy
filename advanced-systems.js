@@ -91,15 +91,31 @@ function startRecorder(){
  recorder=setInterval(()=>{if(!$("#sim3d")){stopRecorder();return}recordFlightSample(buffer,getState(),performance.now());},500);
  const p=$(".sf-systems-panel");if(p)p.querySelector('[data-perf="rec"]').textContent="RECORDING";
 }
-function stopRecorder(){if(recorder){clearInterval(recorder);recorder=null}}
+function stopRecorder(){
+ if(recorder){clearInterval(recorder);recorder=null}
+ if(buffer.samples.length>2){
+  const history=JSON.parse(localStorage.getItem("skyforge-replay-archive-v1")||"[]");
+  history.unshift({createdAt:new Date().toISOString(),airport:selectedAirport.id,summary:summarizeReplay(buffer.samples),samples:buffer.samples});
+  localStorage.setItem("skyforge-replay-archive-v1",JSON.stringify(history.slice(0,15)));
+ }
+}
 function exportReplay(){
  const payload={format:"SKYFORGE-REPLAY-1",createdAt:new Date().toISOString(),airport:selectedAirport,summary:summarizeReplay(buffer.samples),samples:buffer.samples};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="skyforge-flight-replay.json";a.click();URL.revokeObjectURL(url);
 }
 function watchPerformance(){
- const now=performance.now();perf.frames++;if(now-perf.last>=1000){perf.fps=Math.round(perf.frames*1000/(now-perf.last));perf.frames=0;perf.last=now;
+ const now=performance.now();perf.frames++;
+ if(now-perf.last>=2000){
+  perf.fps=Math.round(perf.frames*1000/(now-perf.last));perf.frames=0;perf.last=now;
+  const save=JSON.parse(localStorage.getItem("skyforge-save-v2")||"{}"),cap=save.settings?.graphics||"medium";
+  const levels=["low","medium","high","ultra"],capIndex=Math.max(0,levels.indexOf(cap));
+  if(perf.fps<25)perf.quality=levels[Math.max(0,levels.indexOf(perf.quality)-1)];
+  else if(perf.fps>55)perf.quality=levels[Math.min(capIndex,levels.indexOf(perf.quality)+1)];
+  if(levels.indexOf(perf.quality)>capIndex)perf.quality=cap;
+  window.__skyforgeApplyGraphicsQuality?.(perf.quality);
   const p=$(".sf-systems-panel");if(p){p.querySelector('[data-perf="fps"]').textContent=String(perf.fps);p.querySelector('[data-perf="quality"]').textContent=perf.quality.toUpperCase()}
- }requestAnimationFrame(watchPerformance);
+ }
+ requestAnimationFrame(watchPerformance);
 }
 function refreshFlightPanel(){
  const p=$(".sf-systems-panel");if(!p)return;const f=getState(),nav=navigationSolution(f,selectedAirport);
