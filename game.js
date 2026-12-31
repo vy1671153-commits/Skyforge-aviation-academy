@@ -576,9 +576,14 @@ function updateMissionTracking(f,previousHeading){
  f.maxAltitude=Math.max(Number(f.maxAltitude)||0,Number(f.alt)||0);
  f.maxBank=Math.max(Number(f.maxBank)||0,Math.abs(Number(f.roll)||0));
  if(f.turnCompleted&&Math.abs(Number(f.roll)||0)<12&&Math.abs(Number(f.pitch)||0)<8)f.pitchRecovered=true;
- const delta=Math.abs(((Number(f.heading)-Number(previousHeading)+540)%360)-180);
- f.turnProgress=(Number(f.turnProgress)||0)+delta;if(f.turnProgress>=330)f.turnCompleted=true;
- if(Math.abs(Number(f.worldZ)||0)>70&&f.maxAltitude>=250)f.navigationReached=true;
+ const signedDelta=((Number(f.heading)-Number(previousHeading)+540)%360)-180;
+ if(Math.abs(Number(f.roll)||0)>12&&Math.abs(signedDelta)>.01){
+  const direction=Math.sign(signedDelta);
+  if(!f.turnDirection||direction!==f.turnDirection){f.turnDirection=direction;f.turnProgress=0}
+  else f.turnProgress=(Number(f.turnProgress)||0)+Math.abs(signedDelta);
+  if(f.turnProgress>=330)f.turnCompleted=true;
+ }
+ if(Math.abs(Number(f.worldZ)||0)>70&&f.maxAltitude>=250&&Math.abs(Number(f.worldX)||0)<130)f.navigationReached=true;
  if(localStorage.getItem("skyforge-active-mission")==="emergency"&&f.hasTakenOff&&f.alt>80&&!f.emergencyTriggered){
   f.engine=false;f.throttle=0;f.emergencyTriggered=true;toast("SIMULATED ENGINE FAILURE · DECLARE MAYDAY TO TRAINING ATC");
  }
