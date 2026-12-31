@@ -48,7 +48,8 @@ export function stepAdvancedFlight(f,dt,{pitchInput=0,rollInput=0,yawInput=0,sim
   f.flightPathAngle=clamp((gamma+gammaRate*dt)*180/Math.PI,-45,35);
   const gammaNew=f.flightPathAngle*Math.PI/180;
   let accel=(thrust-drag)/mass-gravity*Math.sin(gammaNew);
-  if(brakingOnGround)accel-=groundBrakingRate(f.speed,{wheelBrake:true,airbrake:!!f.airbrake})*.55/3.6;\n  else if(f.airbrake&&f.alt<3)accel-=groundBrakingRate(f.speed,{airbrake:true})/3.6;
+  if(brakingOnGround)accel-=groundBrakingRate(f.speed,{wheelBrake:true,airbrake:!!f.airbrake})*.55/3.6;
+  else if(f.airbrake&&f.alt<3)accel-=groundBrakingRate(f.speed,{airbrake:true})/3.6;
   f.speed=clamp((oldSpeed+accel*dt)*3.6,0,900);
   f.vertical=airSpeed*Math.sin(gammaNew);
   if((f.alt||0)<3&&!f.hasTakenOff&&!takeoffAllowed){f.vertical=0;f.flightPathAngle=0}
