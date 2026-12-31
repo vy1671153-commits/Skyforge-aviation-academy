@@ -14,7 +14,7 @@ SKYFORGE is a mobile-first educational aviation academy and fictional 3D flight-
 - Flight-deck telemetry and artificial horizon, plus radar/navigation readouts, runway alignment, heading error, FPS monitoring and adaptive graphics quality.
 - Touch joystick, throttle slider, keyboard support and 20 named controls / control actions.
 - Pause, settings, adaptive graphics quality, metric/imperial display preference and local progress save.
-- Mandatory typed or microphone-based training ATC clearances, spoken ATC responses, airport-aware runway assignments, controller handoffs and a scripted MAYDAY/emergency-landing flow.\n- Four additional mission briefings with telemetry-based objective checks.\n- Flight recorder archive with timeline playback, altitude/airspeed charts and JSON export.\n- Shared 3D global lobby with anonymous guest sign-in and synchronized remote aircraft positions when Firebase is configured.\n- Eight distinct procedural aircraft silhouettes, with a separate licensed model for the SKY-04 display aircraft.
+- Mandatory typed or microphone-based training ATC clearances, spoken ATC responses, airport-aware runway assignments, controller handoffs and a scripted MAYDAY/emergency-landing flow.\n- Four additional mission briefings with telemetry-based objective checks.\n- Flight recorder archive with timeline playback, altitude/airspeed charts and JSON export.\n- Shared 3D global lobby with Supabase email/password accounts, synchronized remote aircraft positions, combat events and live pilot roster.\n- Eight distinct procedural aircraft silhouettes, with a separate licensed model for the SKY-04 display aircraft.
 
 ## Important prototype boundaries
 
@@ -69,4 +69,9 @@ The 20 named control actions are represented in the flight UI (six primary direc
 
 ## Advanced systems milestone
 
-The advanced-systems branch includes airport-aware scripted ATC, emergency call handling, local flight replay, and an optional Firebase synchronized 3D lobby. Browser/device verification and Firebase deployment are still required before release.
+The Supabase migration branch replaces Firebase authentication, multiplayer presence and leaderboard storage with Supabase Auth, Realtime and PostgreSQL. The Supabase SQL migration and Developer Panel Edge Function must be deployed in the Supabase dashboard; test two separate accounts/devices before release.
+
+
+## Supabase backend
+
+See [CLOUD-SETUP.md](CLOUD-SETUP.md) for Supabase Auth, multiplayer, leaderboard, RLS and Developer Panel deployment steps. The website browser contains only the public publishable key; server secrets stay in Supabase Edge Function secrets.
