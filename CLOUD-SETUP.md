@@ -1,6 +1,6 @@
 # SKYFORGE cloud multiplayer setup
 
-SKYFORGE's cloud layer is optional. The offline academy, hangar and flight simulator remain available without Firebase. Firebase is used for anonymous guest identity, the shared pilot lobby, synchronized aircraft positions and the leaderboard. Firebase Hosting is not used; the site is deployed with GitHub Pages.
+SKYFORGE's cloud layer is optional. The offline academy, hangar and flight simulator remain available without Firebase. Firebase is used for anonymous guest identity, the shared pilot lobby, synchronized aircraft positions, multiplayer health and combat events, and the leaderboard. Firebase Hosting is not used; the site is deployed with GitHub Pages.
 
 ## Configure Firebase guest access and Firestore
 
@@ -25,9 +25,9 @@ Never place Firebase Admin service-account keys in the website. The Admin SDK is
 
 ## Shared 3D global lobby
 
-All players join the same global lobby; there are no room codes. Firebase Anonymous Authentication identifies each guest. Presence and bounded aircraft pose data are synchronized through Firestore. The game renders remote pilot aircraft in the local 3D scene and expires stale remote positions. Position updates are rate-limited by the client and validated by Firestore rules.
+All players join the same global lobby; there are no room codes. Firebase Anonymous Authentication identifies each guest. Presence and bounded aircraft pose data are synchronized through Firestore. The game renders remote pilot aircraft in the local 3D scene and expires stale remote positions. Each player is assigned a free spawn slot around the training area and starts airborne at approximately 1,200 m game altitude. Players are separated by several hundred metres. Position, health, score, gun/missile events and match results synchronize through Firestore. Multiplayer displays each player's health and score only while in the multiplayer flight mode. Gun hits inflict 12 damage; missile hits inflict 45 damage. At zero health, the defeated player's score resets to zero and the attacker receives one point; the defeated aircraft respawns after five seconds. Firestore rules validate the shape and numeric bounds of multiplayer data.
 
-This is a shared visual game world, not an authoritative multiplayer flight server. Clients still simulate their own aircraft locally; network latency, client manipulation, and differing frame rates can cause visual discrepancies. It must not be treated as real-time operational aviation software.
+This is an arcade-style shared visual combat world, not an authoritative multiplayer flight server. Clients still simulate their own aircraft and hit validation locally; network latency, client manipulation, and differing frame rates can cause discrepancies or score manipulation. It is not a secure competitive anti-cheat system and must not be treated as real-time operational aviation software.
 
 ## Leaderboard trust model
 
