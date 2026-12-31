@@ -23,3 +23,7 @@
 .sf-atc-panel .sf-atc-form button{padding:9px 7px}
 .sf-atc-panel .sf-atc-hint{margin:0}
 @media(max-width:560px){.sf-atc-form{grid-template-columns:1fr 1fr}.sf-atc-form input{grid-column:1/-1}.sf-atc-form button{min-height:40px}.sf-atc-dialog{padding:16px}.sf-atc-panel{padding:9px}}
+
+.sf-atc-coach{padding:9px 10px;border:1px solid rgba(91,222,235,.28);background:rgba(7,31,45,.82);color:#c8f7ff;font-size:10px;line-height:1.6;letter-spacing:.15px}
+.sf-atc-coach::before{content:"RADIO COACH";display:block;color:#5bdeeb;font-size:8px;font-weight:900;letter-spacing:1.4px;margin-bottom:3px}
+.sf-atc-panel .sf-atc-coach{font-size:9px;padding:7px}
