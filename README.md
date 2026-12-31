@@ -13,7 +13,8 @@ SKYFORGE is a mobile-first educational aviation academy and fictional 3D flight-
 - Three.js airport-specific 3D scenes for a valley field, mountain airfield, coastal airport, desert base and fictional carrier deck, with runway alignment and terrain landmarks.
 - Flight-deck telemetry and artificial horizon, plus radar/navigation readouts, runway alignment, heading error, FPS monitoring and adaptive graphics quality.
 - Touch joystick, throttle slider, keyboard support and 20 named controls / control actions.
-- Pause, settings, adaptive graphics quality, metric/imperial display preference and local progress save.\n- Mandatory typed or microphone-based training ATC clearances, spoken ATC responses, airport-aware runway assignments, controller handoffs and a scripted MAYDAY/emergency-landing flow.\n- Four additional mission briefings with telemetry-based objective checks.\n- Flight recorder archive with timeline playback, altitude/airspeed charts and JSON export.\n- Shared 3D global lobby with anonymous guest sign-in and synchronized remote aircraft positions when Firebase is configured.\n- Eight distinct procedural aircraft silhouettes, with a separate licensed model for the SKY-04 display aircraft.
+- Pause, settings, adaptive graphics quality, metric/imperial display preference and local progress save.
+- Mandatory typed or microphone-based training ATC clearances, spoken ATC responses, airport-aware runway assignments, controller handoffs and a scripted MAYDAY/emergency-landing flow.\n- Four additional mission briefings with telemetry-based objective checks.\n- Flight recorder archive with timeline playback, altitude/airspeed charts and JSON export.\n- Shared 3D global lobby with anonymous guest sign-in and synchronized remote aircraft positions when Firebase is configured.\n- Eight distinct procedural aircraft silhouettes, with a separate licensed model for the SKY-04 display aircraft.
 
 ## Important prototype boundaries
 
