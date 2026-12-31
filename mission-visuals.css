@@ -1,0 +1,29 @@
+/* Cinematic mission-card photography and hangar aircraft identification. */
+.home-hero{min-height:330px}
+.home-jet{left:39%;overflow:hidden}
+.home-hangar-photo{object-position:center 38%;filter:saturate(1.02) contrast(1.08)}
+.sf-hangar-nameplate{position:absolute;z-index:4;top:14px;left:14px;right:14px;max-width:430px;padding:11px 14px;background:linear-gradient(100deg,rgba(3,12,21,.94),rgba(3,12,21,.55));border-left:3px solid #5bdeeb;box-shadow:0 8px 25px #0007;pointer-events:none}
+.sf-hangar-nameplate span,.sf-hangar-nameplate strong,.sf-hangar-nameplate small{display:block}
+.sf-hangar-nameplate span{font-size:7px;letter-spacing:2px;color:#5bdeeb;font-weight:800}
+.sf-hangar-nameplate strong{font:700 clamp(17px,2.5vw,25px) "Barlow Condensed",sans-serif;letter-spacing:1px;color:#f2f7fb;margin:3px 0}
+.sf-hangar-nameplate small{font-size:7px;letter-spacing:1.1px;color:#a8bac9}
+.sf-mission-card{position:relative;isolation:isolate;overflow:hidden;min-height:335px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:20px!important;background:#0a1725!important;border-color:rgba(131,174,201,.28)!important;box-shadow:0 15px 35px rgba(0,0,0,.2);transition:transform .25s,border-color .25s,box-shadow .25s}
+.sf-mission-card:hover{transform:translateY(-4px);border-color:#5bdeeb!important;box-shadow:0 22px 44px rgba(0,0,0,.34)}
+.sf-mission-photo{position:absolute;z-index:-1;inset:0 0 0 0;background-size:cover;background-position:center 38%;transform:scale(1.01);transition:transform .5s,filter .35s;filter:saturate(.9) contrast(1.06)}
+.sf-mission-card:hover .sf-mission-photo{transform:scale(1.06);filter:saturate(1.12) contrast(1.08)}
+.sf-mission-card:after{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(180deg,rgba(4,13,23,.05) 0%,rgba(4,13,23,.12) 30%,rgba(4,13,23,.86) 70%,#06111d 100%);pointer-events:none}
+.sf-mission-card>*:not(.sf-mission-photo){position:relative;z-index:1}
+.sf-mission-card .sf-mission-kicker{padding:6px 8px;background:rgba(4,15,26,.76);border:1px solid rgba(91,222,235,.45);color:#aeeaf0;font-size:8px}
+.sf-mission-card>div[style*="font-size:35px"]{font-size:0!important;height:8px!important;margin:0!important}
+.sf-mission-card h3{font-size:27px!important;letter-spacing:1px;text-shadow:0 2px 12px #000}
+.sf-mission-card p{color:#d0deea!important;font-size:10px!important;line-height:1.7!important;max-width:95%;text-shadow:0 1px 8px #000}
+.sf-mission-card .btn{margin-top:8px;box-shadow:0 5px 18px #0006}
+.sf-mission-card--routine .sf-mission-photo{background-position:center 42%}
+.sf-mission-card--airstrike .sf-mission-photo{background-position:center 46%}
+.sf-mission-card--night .sf-mission-photo{background-position:center 52%}
+.sf-mission-card--route .sf-mission-photo{background-position:center 40%}
+.sf-mission-grid .sf-mission-card{min-height:270px}
+.sf-mission-grid .sf-mission-card h3{font-size:22px!important}
+.sf-mission-grid .sf-mission-card p{font-size:10px!important}
+@media(max-width:900px){.home-jet{left:31%}.sf-mission-card{min-height:300px}}
+@media(max-width:580px){.home-hero{min-height:300px}.home-jet{left:18%;opacity:.88}.sf-hangar-nameplate{top:9px;left:9px;right:9px;padding:8px 10px}.sf-hangar-nameplate strong{font-size:18px}.sf-hangar-nameplate small{font-size:6px}.sf-mission-card{min-height:250px;padding:12px!important}.sf-mission-card h3{font-size:20px!important}.sf-mission-card p{font-size:8px!important}.sf-mission-grid .sf-mission-card{min-height:230px}}
