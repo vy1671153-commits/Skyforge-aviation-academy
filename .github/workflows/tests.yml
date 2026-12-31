@@ -13,7 +13,7 @@ jobs:
           node-version: 22
       - name: Fetch source files without git checkout
         env:
-          SOURCE_REF: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
           base="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${SOURCE_REF}"
