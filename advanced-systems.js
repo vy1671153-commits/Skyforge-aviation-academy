@@ -28,8 +28,9 @@ export function navigationSolution(f={},airport=AIRPORTS[0]){
  const runway=airport.runways[0],heading=((Number(f.heading)||0)%360+360)%360;
  const delta=((runway.heading-heading+540)%360)-180;
  const offset=Number(f.lateralOffset)||0,x=Number(f.worldX)||0,z=Number(f.worldZ)||0;
- const rangeKm=Math.hypot(x,z)*.01;
- const bearingToRunway=rangeKm<.01?runway.heading:((Math.atan2(-x,-z)*180/Math.PI)+360)%360;
+ const dx=Number(airport.worldX||0)-x,dz=Number(airport.worldZ||0)-z;
+ const rangeKm=Math.hypot(dx,dz)*.02;
+ const bearingToRunway=rangeKm<.01?runway.heading:((Math.atan2(dx,dz)*180/Math.PI)+360)%360;
  const relativeBearing=((bearingToRunway-heading+540)%360)-180;
  return {airport:airport.name,runway:runway.id,runwayHeading:runway.heading,heading,headingError:delta,crossTrackM:offset,aglM:Math.max(0,Number(f.alt)||0),speedKmh:Math.max(0,Number(f.speed)||0),bearingToRunway,relativeBearing,rangeKm,localizer:Math.abs(delta)<3&&Math.abs(offset)<45?"CAPTURED":Math.abs(delta)<10?"ALIVE":"OFF COURSE"};
 }
