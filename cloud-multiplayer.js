@@ -13,7 +13,7 @@ async function init(){
  }
  return {auth,db};
 }
-async function ensureGuest(){await init();await authReady;if(!user){const credential=await sdk.signInAnonymously(auth);user=credential.user;renderAuthState()}return user}
+async function ensureGuest(){await init();await authReady;if(!user){const credential=await sdk.signInAnonymously(auth);user=credential.user;window.__skyforgeCloudUid=user.uid;renderAuthState()}return user}
 function renderAuthState(){const el=$("#sfCloudAuthState");if(el)el.textContent=user?"Guest pilot connected · "+(user.uid||"anonymous").slice(0,8):"Not connected"}
 function setStatus(s){const el=$("#sfCloudStatus");if(el)el.textContent=s}
 function watchLeaderboard(){
