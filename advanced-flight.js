@@ -28,7 +28,7 @@ export function aeroCoefficients(aoaDeg,flaps=0,gear=false){
 }
 export function stepAdvancedFlight(f,dt,{pitchInput=0,rollInput=0,yawInput=0,sim=null,takeoffAllowed=true}={}){
   const w=WEATHER[f.weather]??WEATHER.calm,atm=atmosphere(f.alt,f.weather);
-  const mass=9000,wingArea=28,gravity=9.80665,thrustMax=76000;
+  const profile=f.aircraftProfile||{},mass=clamp(Number(profile.massKg)||9000,4500,20000),wingArea=clamp(Number(profile.wingAreaM2)||28,18,48),gravity=9.80665,thrustMax=clamp(Number(profile.thrustN)||76000,35000,140000),stallKmh=clamp(Number(profile.stallKmh)||175,130,250);
   const oldSpeed=Math.max(0,(Number(f.speed)||0)/3.6);
   const hdg=(Number(f.heading)||0)*Math.PI/180;
   const windDir=(w.direction||0)*Math.PI/180;
@@ -66,7 +66,7 @@ export function stepAdvancedFlight(f,dt,{pitchInput=0,rollInput=0,yawInput=0,sim
   f.yawRate=(f.yawRate||0)+(yawInput*8-(f.yawRate||0)*2.5)*dt;
   f.roll=clamp((f.roll||0)+f.rollRate*dt+gust,-65,65);
   f.pitch=clamp((f.pitch||0)+f.pitchRate*dt,-30,30);
-  f.aoa=aoa;f.dynamicPressure=q;f.liftN=lift;f.dragN=drag;f.thrustN=thrust;
+  f.aoa=aoa;f.stallWarning=airSpeed*3.6<stallKmh*1.12||coeff.stall>.45;f.stalled=airSpeed*3.6<stallKmh*.82||coeff.stall>.82;f.dynamicPressure=q;f.liftN=lift;f.dragN=drag;f.thrustN=thrust;
   f.gForce=Math.max(0,Math.sqrt(lift*lift+drag*drag)/(mass*gravity));
   f.mach=airSpeed/atm.speedOfSoundMS;f.airDensity=atm.densityKgM3;
   f.windSpeed=w.wind;f.crosswind=crossWind;
