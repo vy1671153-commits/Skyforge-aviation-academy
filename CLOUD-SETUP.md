@@ -40,3 +40,22 @@ The Firebase web config is a client identifier, not an Admin secret. Restrict AP
 ## Feedback and developer review
 
 The dashboard feedback form opens a pre-filled GitHub issue. The player must submit the issue on GitHub; it is not sent as an email. Developer review uses GitHub account permissions. A password embedded in public JavaScript is not a secure access-control mechanism.
+
+
+## Protected developer account administration
+
+The developer panel uses a Firebase callable Cloud Function. It does not put the developer password in public JavaScript or Firestore. The function requires a signed-in Firebase user, compares the supplied password on the server, rate-limits failed attempts, lists Firebase Authentication accounts, and can delete a selected account plus its lobby, leaderboard and recorded cloud-flight documents. The active developer session cannot delete itself through this panel.
+
+Before using this panel, set the password as a Firebase Functions secret from a trusted terminal (do not commit it to the repository or paste it into a source file):
+
+```bash
+firebase functions:secrets:set SKYFORGE_DEV_PASSWORD
+```
+
+Then deploy the functions:
+
+```bash
+firebase deploy --only functions
+```
+
+The website's Firebase project must have Anonymous Authentication enabled. The panel lists Firebase Authentication accounts, not profiles stored only in a visitor's browser. Local pilot saves on another device cannot be remotely inspected or erased by this cloud account tool.
