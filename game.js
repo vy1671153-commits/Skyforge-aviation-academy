@@ -75,7 +75,24 @@ function addCockpitInterior(jet){
  add(new THREE.BoxGeometry(.035,.3,.035),edge,0,.47,1.13);
  add(new THREE.PlaneGeometry(.52,.36),hudGlass,0,.65,1.15);
  add(new THREE.BoxGeometry(.64,.07,.06),dark,0,.44,1.1);
- jet.add(group);jet.userData.cockpitInterior=group;
+ // Textured multifunction displays replace the blank blue cockpit blocks.
+  for(let n=0;n<3;n++){
+   const display=document.createElement("canvas");display.width=256;display.height=160;const dc=display.getContext("2d");
+   dc.fillStyle="#03111d";dc.fillRect(0,0,256,160);dc.strokeStyle="#1a5364";dc.lineWidth=1;
+   for(let gx=12;gx<256;gx+=24){dc.beginPath();dc.moveTo(gx,8);dc.lineTo(gx,152);dc.stroke()}for(let gy=12;gy<160;gy+=24){dc.beginPath();dc.moveTo(8,gy);dc.lineTo(248,gy);dc.stroke()}
+   dc.fillStyle="#6ce9f0";dc.font="bold 15px monospace";dc.fillText(n===0?"TACTICAL RADAR":n===1?"FLIGHT DISPLAY":"ENGINE STATUS",12,20);dc.strokeStyle="#67dce8";dc.lineWidth=2;
+   if(n===0){dc.beginPath();dc.arc(128,91,52,0,Math.PI*2);dc.moveTo(76,91);dc.lineTo(180,91);dc.moveTo(128,39);dc.lineTo(128,143);dc.stroke();dc.beginPath();dc.moveTo(128,91);dc.lineTo(161,55);dc.stroke();dc.fillStyle="#ffcb70";dc.fillRect(154,61,5,5);dc.fillRect(94,104,5,5)}
+   else if(n===1){dc.strokeRect(42,43,172,78);dc.beginPath();dc.moveTo(128,43);dc.lineTo(128,121);dc.moveTo(42,82);dc.lineTo(214,82);dc.stroke();dc.strokeStyle="#ffc16e";dc.beginPath();dc.moveTo(74,82);dc.lineTo(108,68);dc.lineTo(148,68);dc.lineTo(182,82);dc.stroke();dc.fillStyle="#d9faff";dc.font="12px monospace";dc.fillText("HDG 090  ALT 0350",47,143)}
+   else{for(let k=0;k<3;k++){const yy=54+k*30;dc.fillStyle="#9ab6c8";dc.font="12px monospace";dc.fillText(["RPM","TEMP","FUEL"][k],14,yy);dc.fillStyle="#15374b";dc.fillRect(80,yy-10,150,12);dc.fillStyle=k===2?"#ffc16e":"#56dce8";dc.fillRect(80,yy-10,[126,98,145][k],12)}}
+   const texture=new THREE.CanvasTexture(display);texture.colorSpace=THREE.SRGBColorSpace;const face=new THREE.Mesh(new THREE.PlaneGeometry(.245,.155),new THREE.MeshBasicMaterial({map:texture,toneMapped:false}));face.position.set((n-1)*.32,.29,.905);group.add(face);
+  }
+  // Curved canopy bow, side rails and throttle grip frame the pilot's view.
+  const bowPath=new THREE.CatmullRomCurve3([new THREE.Vector3(-.48,.12,-.35),new THREE.Vector3(-.52,.34,.08),new THREE.Vector3(-.42,.56,.62),new THREE.Vector3(0,.62,1.02),new THREE.Vector3(.42,.56,.62),new THREE.Vector3(.52,.34,.08),new THREE.Vector3(.48,.12,-.35)]);
+  group.add(new THREE.Mesh(new THREE.TubeGeometry(bowPath,36,.026,8,false),edge));
+  for(const side of [-1,1]){const railPath=new THREE.CatmullRomCurve3([new THREE.Vector3(side*.5,.08,-.55),new THREE.Vector3(side*.54,.2,.05),new THREE.Vector3(side*.43,.42,.72),new THREE.Vector3(side*.3,.48,1.05)]);group.add(new THREE.Mesh(new THREE.TubeGeometry(railPath,18,.018,7,false),dark))}
+  const throttle=new THREE.Mesh(new THREE.BoxGeometry(.075,.24,.12),edge);throttle.position.set(-.48,.3,.42);throttle.rotation.z=-.18;group.add(throttle);
+  const grip=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),glow);grip.position.set(-.49,.43,.42);group.add(grip);
+  jet.add(group);jet.userData.cockpitInterior=group;
 }
 
 function addEngineEffects(jet){
@@ -588,7 +605,7 @@ function updateFlightCamera(dt=1/60){
  else if(mode==="front"||mode==="forward"){eye=local(0,1.15,4.1);target=local(0,.95,45)}
  else if(mode==="nose"){eye=local(0,2.2,13);target=local(0,.05,0)}
  else{eye=local(0,2.2,13);target=local(0,.05,0)}
- const cameraBlend=1-Math.exp(-18*Math.max(0,dt));sim.camera.position.lerp(eye,cameraBlend);sim.camera.up.set(0,1,0).applyQuaternion(j.quaternion);sim.camera.lookAt(target);
+ const cameraBlend=1-Math.exp(-12*Math.max(0,dt));sim.camera.position.lerp(eye,cameraBlend);const desiredUp=new THREE.Vector3(0,1,0).applyQuaternion(j.quaternion);sim.camera.userData.sfSmoothedUp??=desiredUp.clone();sim.camera.userData.sfSmoothedUp.lerp(desiredUp,cameraBlend).normalize();sim.camera.up.copy(sim.camera.userData.sfSmoothedUp);sim.camera.userData.sfLookTarget??=target.clone();sim.camera.userData.sfLookTarget.lerp(target,cameraBlend);sim.camera.lookAt(sim.camera.userData.sfLookTarget);
 }
 function createRemotePilotLabel(name){
  const canvas=document.createElement("canvas");canvas.width=512;canvas.height=128;
