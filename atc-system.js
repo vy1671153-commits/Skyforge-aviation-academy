@@ -10,8 +10,8 @@ const norm=s=>String(s||"").toLowerCase().replace(/[’']/g,"'").replace(/[^a-z0
 const hasCallsign=(s,state)=>s.includes("skyforge 01")||s.includes("skyforge one")||s.includes("sky forge 01")||s.includes("skyforge zero one")||s.includes("sky forge zero one")||s.includes("skyforge oh one");
 const squawkReadback=(s,code)=>{const words={"4271":"four two seven one","3146":"three one four six","5823":"five eight two three","6412":"six four one two","7354":"seven three five four"}[code]||"";return s.includes(code)||(words&&s.includes(words))};
 const runwayReadback=(s,runway="09")=>{
- const words={"04":"zero four","09":"zero niner","13":"one three","18":"one eight"}[runway]||runway;
- return new RegExp("runway\\s*"+runway+"|runway "+words,"i").test(s);
+ const words={"04":"zero four|oh four","09":"zero niner|zero nine|oh nine","13":"one three","18":"one eight"}[runway]||runway;
+ return new RegExp("runway\\s*"+runway+"|runway (?:"+words+")","i").test(s);
 };
 export function processATCMessage(state,message){
  const text=norm(message);
