@@ -581,7 +581,8 @@ function updateGroundState(dt){
  if(contact==="gear-up"){crashFlight("LANDING GEAR RETRACTED AT TOUCHDOWN");return true}
  if(contact==="off-runway"){crashFlight("AIRCRAFT TOUCHED DOWN OUTSIDE THE RUNWAY");return true}
  if(contact==="runway"&&!window.__skyforgeATCState?.landingClearance){crashFlight("UNAUTHORIZED LANDING — ATC LANDING CLEARANCE REQUIRED");return true}
- if(contact==="runway"&&!f.touchdown){f.touchdown={validRunway:true,speed:f.speed,heading:f.heading,vertical:f.vertical,gear:f.gear,lateralOffset:Math.abs(f.lateralOffset||0)};}\n if(contact==="runway"&&f.speed<85&&f.time>12){finishFlight();return true}
+ if(contact==="runway"&&!f.touchdown){f.touchdown={validRunway:true,speed:f.speed,heading:f.heading,vertical:f.vertical,gear:f.gear,lateralOffset:Math.abs(f.lateralOffset||0)};}
+ if(contact==="runway"&&f.speed<85&&f.time>12){finishFlight();return true}
  return false;
 }
 function crashFlight(reason){
