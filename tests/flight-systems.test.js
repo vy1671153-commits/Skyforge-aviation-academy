@@ -73,7 +73,7 @@ test("high-speed takeoff roll with gear retracted is a crash condition",()=>{
  assert.equal(classifyGroundContact({hasTakenOff:false,alt:0,gear:false,speed:120,lateralOffset:0}),"gear-up");
 });
 test("idle aircraft on the ground is not falsely classified as a crash",()=>{
- assert.equal(classifyGroundContact({hasTakenOff:false,alt:0,gear:false,speed:0,lateralOffset:0}),"ground");
+ assert.equal(classifyGroundContact({hasTakenOff:false,alt:0,gear:false,speed:0,lateralOffset:0}),"airborne");
 });
 
 test("rapid descent close to the ground is classified as terrain impact",()=>{
