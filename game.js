@@ -289,27 +289,14 @@ function addAirportEnvironment(scene,night=false,airportId="tezu"){
 function addNaturalAirportBackdrop(scene,night=false,quality="medium",airportId="tezu"){
  const group=new THREE.Group();group.name="sfNaturalBackdrop";
  // A continuous, gently rolling terrain mesh replaces the flat empty horizon.
- const verts=[],cols=[],indices=[],low=quality==="low",high=quality==="high",nx=low?38:high?64:52,nz=low?42:high?72:58;
+ const verts=[],cols=[],indices=[],low=quality==="low",high=quality==="high",nx=low?52:high?144:96,nz=low?58:high?160:112;
  for(let iz=0;iz<=nz;iz++)for(let ix=0;ix<=nx;ix++){
   const x=-150+ix*(300/nx),z=-220+iz*(360/nz);
-  const side=Math.max(0,Math.min(1,(Math.abs(x)-10)/24));
-  const ridge=Math.max(0,Math.sin((Math.abs(x)*.11)+(z*.018)))*2.1+Math.max(0,Math.sin(z*.035+x*.025))*1.2;
-  const hill=Math.exp(-Math.pow((Math.abs(x)-54)/24,2))*7.5+Math.exp(-Math.pow((Math.abs(x)-105)/32,2))*12;
-  let h=-.49+side*(ridge+hill);
-  if(airportId==="highland")h=-.49+side*(ridge*5+hill*3.2+Math.max(0,Math.sin(z*.06+x*.03))*13);
-  else if(airportId==="desert")h=-.49+side*(Math.max(0,Math.sin(x*.035+z*.02))*8+Math.max(0,Math.sin(z*.045-x*.018))*5);
-  else if(airportId==="coast")h=-.49+side*(Math.max(0,Math.sin(x*.04+z*.018))*2.4);
-  else if(airportId==="carrier")h=-.49+side*(Math.max(0,Math.sin(x*.06+z*.035))*.45);
-  verts.push(x,h,z);
-  const shade=Math.max(0,Math.min(1,(h+.49)/(airportId==="highland"?80:airportId==="desert"?16:17)));
-  if(airportId==="highland")cols.push(.22+shade*.35,.28+shade*.32,.29+shade*.28);
-  else if(airportId==="desert")cols.push(.42+shade*.22,.31+shade*.17,.16+shade*.08);
-  else if(airportId==="coast")cols.push(.34+shade*.2,.39+shade*.18,.27+shade*.1);
-  else if(airportId==="carrier")cols.push(.035+shade*.02,.13+shade*.04,.22+shade*.06);
-  else cols.push(.13+shade*.12,.23+shade*.13,.15+shade*.08);
-  if(ix<nx&&iz<nz){const a=iz*(nx+1)+ix,b=a+1,c=a+(nx+1),d=c+1;indices.push(a,c,b,b,c,d)}
- }
- const terrainGeo=new THREE.BufferGeometry();terrainGeo.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));terrainGeo.setAttribute("color",new THREE.Float32BufferAttribute(cols,3));terrainGeo.setIndex(indices);terrainGeo.computeVertexNormals();
+  const edge=Math.max(0,Math.min(1,(Math.abs(x)-8)/34)),side=edge*edge*(3-2*edge),broad=Math.sin(x*.027+z*.013)*.5+Math.cos(z*.021-x*.019)*.5,detail=Math.sin(x*.083+z*.057)*.5+Math.cos(z*.071-x*.049)*.5,ridge=Math.pow(Math.max(0,Math.sin(Math.abs(x)*.047+z*.014)),1.35);
+   let relief=5+broad*4+detail*2.5+ridge*8;if(airportId==="highland")relief=24+broad*17+detail*8+ridge*42+Math.pow(Math.max(0,Math.sin(z*.035+x*.022)),2)*22;else if(airportId==="desert")relief=5+broad*7+detail*3+ridge*12;else if(airportId==="coast")relief=1.8+broad*2+detail*.8+ridge*2;else if(airportId==="carrier")relief=.25+broad*.18;
+   const h=-.49+side*relief;verts.push(x,h,z);const shade=Math.max(0,Math.min(1,(h+.49)/(airportId==="highland"?115:airportId==="desert"?28:airportId==="coast"?8:20))),texture=broad*.035+(detail+1)*.035;
+   if(airportId==="highland"){const snow=shade>.72?.13:0;cols.push(.25+shade*.25+texture+snow,.29+shade*.27+texture+snow,.31+shade*.3+texture+snow)}else if(airportId==="desert")cols.push(.43+shade*.2+texture,.32+shade*.15+texture*.7,.19+shade*.08+texture*.4);else if(airportId==="coast")cols.push(.27+shade*.18+texture,.36+shade*.2+texture,.24+shade*.1+texture*.5);else if(airportId==="carrier")cols.push(.035+shade*.02,.13+shade*.04,.22+shade*.06);else cols.push(.19+shade*.13+texture,.25+shade*.14+texture,.16+shade*.08+texture*.35);
+   const terrainGeo=new THREE.BufferGeometry();terrainGeo.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));terrainGeo.setAttribute("color",new THREE.Float32BufferAttribute(cols,3));terrainGeo.setIndex(indices);terrainGeo.computeVertexNormals();
  const terrain=new THREE.Mesh(terrainGeo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide}));terrain.receiveShadow=true;group.add(terrain);
  // Layered foliage and tree trunks soften the airport perimeter.
  const bark=new THREE.MeshStandardMaterial({color:0x493a2b,roughness:1}),leafMats=[0x294a37,0x355c40,0x456b49].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
@@ -358,15 +345,22 @@ function applyLivery(jet,livery={},baseColor=0x9eafbd){
  const old=jet.getObjectByName("sfWingMarks");if(old)jet.remove(old);
  if(livery.marking&&livery.marking!=="none"){const accents={cyan:0x5bdeeb,orange:0xffa64d,white:0xeaf3fb};const group=new THREE.Group();group.name="sfWingMarks";const material=new THREE.MeshBasicMaterial({color:accents[livery.marking]||accents.cyan,side:THREE.DoubleSide});for(const side of [-1,1]){const mark=new THREE.Mesh(new THREE.PlaneGeometry(1.15,.28),material);mark.rotation.x=-Math.PI/2;mark.position.set(side*2.25,.045,.9);group.add(mark)}jet.add(group)}
 }
+function createGroundTexture(airportId,night=false,quality="medium"){
+ const c=document.createElement("canvas"),size=quality==="low"?512:1024;c.width=size;c.height=size;const x=c.getContext("2d",{willReadFrequently:true}),im=x.createImageData(size,size),d=im.data;
+ const p=({tezu:[82,91,65],highland:[91,96,91],coast:[91,113,91],desert:[151,119,75],carrier:[22,62,83]})[airportId]||[82,91,65];
+ for(let y=0;y<size;y++)for(let z=0;z<size;z++){const u=z/size,v=y/size,b=Math.sin(u*31+Math.sin(v*13)*2.2)*.5+Math.cos(v*27-u*9)*.25,m=Math.sin(u*137+v*83)*.5+Math.cos(v*119-u*67)*.35,f=Math.sin(z*1.71+y*.93)*.5+Math.cos(y*2.11-z*1.37)*.5,q=Math.sin(u*13+v*8)*Math.cos(v*17-u*6),n=b*17+m*10+f*5+q*11,i=(y*size+z)*4;d[i]=Math.max(0,Math.min(255,p[0]+n));d[i+1]=Math.max(0,Math.min(255,p[1]+n*.82));d[i+2]=Math.max(0,Math.min(255,p[2]+n*.58));d[i+3]=255}
+ x.putImageData(im,0,0);let seed=airportId.length*991+37;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};for(let n=0;n<(quality==="low"?18000:42000);n++){const a=.035+rnd()*.08;x.fillStyle=airportId==="desert"?"rgba(54,39,22,"+a+")":airportId==="highland"?"rgba(225,232,230,"+a+")":"rgba(12,28,17,"+a+")";x.fillRect(rnd()*size,rnd()*size,.3+rnd()*1.5,.3+rnd()*1.5)}
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.RepeatWrapping;t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t;
+}
 function createScene(host,opts={}){
  if(!host)return;
- try{const scene=new THREE.Scene();scene.background=new THREE.Color(opts.night?0x030914:opts.sky?0x173b58:0x091827);scene.fog=new THREE.Fog(opts.night?0x030914:0x091827,35,170);
+ try{const scene=new THREE.Scene();scene.background=new THREE.Color(opts.night?0x030914:opts.sky?0x83b7d2:0x79a9c4);scene.fog=new THREE.Fog(opts.night?0x030914:0x8eb8ce,170,560);
  const camera=new THREE.PerspectiveCamera(55,1,.1,500);camera.position.set(opts.follow?0:8,opts.follow?4:6,opts.follow?10:11);
  const quality=opts.low?"low":(state.settings.graphics||"medium");const renderer=new THREE.WebGLRenderer({antialias:quality!=="low",alpha:false,powerPreference:"high-performance"});renderer.setPixelRatio(Math.min(devicePixelRatio||1,quality==="low"?.85:quality==="high"?1.5:1.25));renderer.shadowMap.enabled=quality!=="low";window.__skyforgeActiveRenderer=renderer;window.__skyforgeApplyGraphicsQuality=(level)=>{const ratios={low:.8,medium:1,high:1.35,ultra:1.65};renderer.setPixelRatio(Math.min(devicePixelRatio||1,ratios[level]||1));renderer.shadowMap.enabled=level!=="low";renderer.shadowMap.needsUpdate=true;renderer.setSize(host.clientWidth||640,host.clientHeight||360,false)};renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;host.appendChild(renderer.domElement);
  scene.add(new THREE.HemisphereLight(opts.night?0x24334d:0xc6e7ff,0x263342,opts.night?.55:1.8));
  const sun=new THREE.DirectionalLight(opts.night?0x6d88c4:0xffffff,opts.night?.35:2.5);sun.position.set(-15,25,12);sun.castShadow=quality!=="low";sun.shadow.mapSize.set(quality==="high"?2048:1024,quality==="high"?2048:1024);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;sun.shadow.camera.far=220;scene.add(sun);
- const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshStandardMaterial({color:opts.night?0x07111c:({coast:0x164d70,carrier:0x123d59,desert:0x9a8056,highland:0x3a4545}[opts.airport]||0x263c38),roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.5;scene.add(ground);
- const runwayGroup=new THREE.Group();runwayGroup.name="sfRunwayMotion";const airportId=opts.airport||"tezu";const runwayLabels={tezu:["09","27"],highland:["04","22"],coast:["18","36"],desert:["13","31"],carrier:["09","27"]}[airportId]||["09","27"];
+ const airportId=opts.airport||"tezu";const groundTexture=createGroundTexture(airportId,!!opts.night,quality);const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshStandardMaterial({map:groundTexture,color:opts.night?0x667080:0xffffff,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=(airportId==="coast"||airportId==="carrier")?-.72:-.5;ground.receiveShadow=true;scene.add(ground);
+ const runwayGroup=new THREE.Group();runwayGroup.name="sfRunwayMotion";const runwayLabels={tezu:["09","27"],highland:["04","22"],coast:["18","36"],desert:["13","31"],carrier:["09","27"]}[airportId]||["09","27"];
  const asphaltCanvas=document.createElement("canvas");asphaltCanvas.width=512;asphaltCanvas.height=1024;const asphaltCtx=asphaltCanvas.getContext("2d");asphaltCtx.fillStyle="#343b43";asphaltCtx.fillRect(0,0,512,1024);let noiseSeed=9271;const rand=()=>{noiseSeed=(noiseSeed*1664525+1013904223)>>>0;return noiseSeed/4294967296};for(let n=0;n<11500;n++){const shade=Math.floor(35+rand()*38);asphaltCtx.fillStyle="rgba("+shade+","+shade+","+shade+", "+(.08+rand()*.2)+")";const size=.4+rand()*2.2;asphaltCtx.fillRect(rand()*512,rand()*1024,size,size)}for(let n=0;n<9;n++){asphaltCtx.fillStyle="rgba(12,17,22,.13)";asphaltCtx.fillRect(90+n*42,0,3,1024)}
  const asphaltTexture=new THREE.CanvasTexture(asphaltCanvas);asphaltTexture.wrapS=THREE.RepeatWrapping;asphaltTexture.wrapT=THREE.RepeatWrapping;asphaltTexture.repeat.set(1,5);asphaltTexture.colorSpace=THREE.SRGBColorSpace;
  const runway=new THREE.Mesh(new THREE.PlaneGeometry(13,170),new THREE.MeshStandardMaterial({map:asphaltTexture,color:0xffffff,roughness:.96}));runway.rotation.x=-Math.PI/2;runway.position.set(0,-.47,-24);runwayGroup.add(runway);
@@ -382,13 +376,13 @@ function createScene(host,opts={}){
  const tower=new THREE.Group();tower.position.set(29,-.3,-30);const shaft=new THREE.Mesh(new THREE.BoxGeometry(2.2,12,2.2),concrete);shaft.position.y=6;tower.add(shaft);const cab=new THREE.Mesh(new THREE.BoxGeometry(4.5,2.4,4.5),glassTower);cab.position.y=12.5;tower.add(cab);const roof=new THREE.Mesh(new THREE.BoxGeometry(5,.35,5),concrete);roof.position.y=13.9;tower.add(roof);scene.add(tower);tower.visible=airportId!=="carrier";
  const taxiway=new THREE.Mesh(new THREE.PlaneGeometry(8,55),new THREE.MeshStandardMaterial({color:0x404b52,roughness:1}));taxiway.rotation.x=-Math.PI/2;taxiway.position.set(12,-.46,-10);scene.add(taxiway);taxiway.visible=airportId!=="carrier";
  if(airportConfig.terrain==="mountain"||airportConfig.terrain==="valley"){
-  for(let n=0;n<13;n++){const peak=new THREE.Mesh(new THREE.ConeGeometry(13+(n%3)*5,35+(n%4)*13,7),new THREE.MeshStandardMaterial({color:n%2?0x425a57:0x64736b,roughness:1}));peak.position.set((n-6)*27,-3,-115-(n%3)*23);scene.add(peak)}
+  
   if(airportConfig.terrain==="valley"){
    const riverPoints=[new THREE.Vector3(-190,-.58,-150),new THREE.Vector3(-115,-.58,-95),new THREE.Vector3(-150,-.58,-20),new THREE.Vector3(-85,-.58,55),new THREE.Vector3(-150,-.58,150)];
    const river=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(riverPoints),80,5,8,false),new THREE.MeshStandardMaterial({color:0x287d91,roughness:.25,metalness:.08}));scene.add(river);
    for(let n=0;n<22;n++){const tree=new THREE.Group();const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.26,2.2,6),new THREE.MeshStandardMaterial({color:0x584332}));trunk.position.y=1.1;tree.add(trunk);const crown=new THREE.Mesh(new THREE.ConeGeometry(1.35,3.7,7),new THREE.MeshStandardMaterial({color:n%2?0x315d49:0x477052,roughness:1}));crown.position.y=3.5;tree.add(crown);tree.position.set((n%2?1:-1)*(25+(n%5)*9),-.45,-145+n*12);scene.add(tree)}
   }else{
-   for(let n=0;n<8;n++){const ridge=new THREE.Mesh(new THREE.ConeGeometry(5,24,5),new THREE.MeshStandardMaterial({color:0x78827b,roughness:1}));ridge.position.set((n-4)*16,-.3,-52-n*8);scene.add(ridge)}
+   // Natural mountain ridges are supplied by the terrain mesh.
    for(let n=0;n<6;n++){const light=new THREE.Mesh(new THREE.SphereGeometry(.34,8,8),new THREE.MeshBasicMaterial({color:0xffc86e,toneMapped:false}));light.position.set((n-2.5)*5,.45,55+n*5);scene.add(light)}
   }
  }
