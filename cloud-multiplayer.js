@@ -41,6 +41,17 @@ export async function showCloudHub(openScreen,toast,profile,rank){
  $("#sfJoinGlobal")?.addEventListener("click",async()=>{try{await ensureGuest();joined=true;await publishPresence();watchGlobal();if(heartbeat)clearInterval(heartbeat);heartbeat=setInterval(()=>publishPresence().catch(e=>setStatus(e.message)),25000);setStatus("You joined the one global lobby. Starting a routine sortie.");toast?.("Joined global lobby. Launching flight.");window.__skyforgeStartFlight?.("routine")}catch(e){setStatus(e.message)}});
  $("#sfLeaveGlobal")?.addEventListener("click",async()=>{try{if(user)await sdk.deleteDoc(sdk.doc(db,"globalPilots",user.uid));joined=false;if(heartbeat)clearInterval(heartbeat);heartbeat=null;setStatus("You left the global lobby.")}catch(e){setStatus(e.message)}});
 }
+window.__skyforgeDeleteAccount=async()=>{
+ if(!ready())return {localOnly:true};
+ try{
+  await ensureGuest();
+  if(joined&&user)await sdk.deleteDoc(sdk.doc(db,"globalPilots",user.uid)).catch(()=>{});
+  globalUnsub?.();boardUnsub?.();if(heartbeat)clearInterval(heartbeat);
+  const account=user;joined=false;user=null;
+  if(account)await sdk.deleteUser(account);
+  return {deleted:true};
+ }catch(error){console.warn("SKYFORGE guest account deletion:",error);return {deleted:false,error:error.message}}
+};
 window.__skyforgeCloudProfile=async p=>{cloudProfile={...cloudProfile,...p}};
 window.__skyforgeCloudPublishTelemetry=async telemetry=>{if(!ready()||!joined)return;try{await ensureGuest();await publishPresence({telemetry})}catch(e){setStatus("Telemetry sync error: "+e.message)}};
 window.__skyforgeCloudSubmitFlight=async payload=>{if(!ready())return;try{await ensureGuest();const id=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);await sdk.setDoc(sdk.doc(db,"flightSubmissions",user.uid,"records",id),{...payload,submittedAt:sdk.serverTimestamp()})}catch(e){setStatus("Cloud score upload failed: "+e.message)}};
