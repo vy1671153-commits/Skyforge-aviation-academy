@@ -19,7 +19,7 @@ test("aerobatics mission requires a completed turn and level recovery",()=>{
  assert.equal(assessMission("aerobatics",{...good,pitchRecovered:false}).complete,false);
 });
 test("carrier mission checks gear, heading, descent, runway and ATC",()=>{
- const good={landed:true,atc:{landingClearance:true},touchdown:{validRunway:true,gear:true,heading:92,vertical:-2,lateralOffset:6}};
+ const good={landed:true,atc:{landingClearance:true},touchdown:{validRunway:true,gear:true,heading:92,vertical:-2,speed:260,lateralOffset:6}};
  assert.equal(assessMission("carrier",good).complete,true);
  assert.equal(assessMission("carrier",{...good,touchdown:{...good.touchdown,heading:120}}).complete,false);
 });
