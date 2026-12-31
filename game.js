@@ -45,7 +45,7 @@ function makeJet(color=0x9eafbd){
  const add=(geo,m,p,r)=>{const o=new THREE.Mesh(geo,m);if(m===mat)o.userData.paintable=true;o.position.set(...p);if(r)o.rotation.set(...r);o.castShadow=true;o.receiveShadow=true;g.add(o);return o};
  // Aerodynamic F-15-inspired fallback: pointed nose, blended fuselage, swept wings and twin tails.
  const bodyProfile=[new THREE.Vector2(0,-3.55),new THREE.Vector2(.08,-3.25),new THREE.Vector2(.2,-2.55),new THREE.Vector2(.34,-1.45),new THREE.Vector2(.47,-.2),new THREE.Vector2(.43,1.25),new THREE.Vector2(.34,2.45),new THREE.Vector2(.28,3.15),new THREE.Vector2(.3,3.48)];
- const body=add(new THREE.LatheGeometry(bodyProfile,28),mat,[0,0,0],[Math.PI/2,0,0]);
+ const body=add(new THREE.LatheGeometry(bodyProfile,28),mat,[0,0,0],[-Math.PI/2,0,0]);
  // Swept wings with a thin airfoil profile.
  for(const side of [-1,1]){
   const wingGeo=new THREE.BufferGeometry();
