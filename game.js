@@ -159,12 +159,21 @@ function makeJet(color=0x9eafbd,variantOverride=state.selected){
   const wing=new THREE.Mesh(wingGeo,new THREE.MeshStandardMaterial({color,metalness:.55,roughness:.4,side:THREE.DoubleSide}));wing.userData.paintable=true;wing.castShadow=true;wing.receiveShadow=true;g.add(wing);
   // Horizontal tailplanes and twin canted vertical stabilisers.
   const tailGeo=new THREE.BufferGeometry();tailGeo.setAttribute("position",new THREE.Float32BufferAttribute([side*.3,.02,-2.15,side*1.65,.02,-2.65,side*1.35,.02,-3.12,side*.28,.02,-2.85],3));tailGeo.computeVertexNormals();const tail=new THREE.Mesh(tailGeo,new THREE.MeshStandardMaterial({color,metalness:.5,roughness:.42,side:THREE.DoubleSide}));tail.userData.paintable=true;g.add(tail);
-  const finGeo=new THREE.BufferGeometry();const finHeight=[.92,1.18,.95,1.25,1.42,1.08,.92,1.55][variant],finSweep=[1.05,1.22,1.08,1.25,1.42,1.1,.98,1.5][variant];finGeo.setAttribute("position",new THREE.Float32BufferAttribute([side*.65,.12,-2.15,side*1.25,.18,-2.85,side*1.12,finHeight,-3.05,side*.72,finHeight*.88,-2.35],3));finGeo.computeVertexNormals();const fin=new THREE.Mesh(finGeo,new THREE.MeshStandardMaterial({color,metalness:.5,roughness:.4,side:THREE.DoubleSide}));fin.userData.paintable=true;fin.castShadow=true;g.add(fin);
-  // Twin engine nacelles, intakes and dark exhaust interiors.
-  const intake=add(new THREE.CylinderGeometry(.25,.31,.18,20),dark,[side*.49,-.03,.05],[Math.PI/2,0,0]);intake.scale.set(1,1,.8);
-  add(new THREE.CylinderGeometry(.2,.25,1.05,20),mat,[side*.49,-.02,-2.55],[Math.PI/2,0,0]);
-  add(new THREE.CylinderGeometry(.205,.205,.12,20),dark,[side*.49,-.02,-3.12],[Math.PI/2,0,0]);
-  add(new THREE.TorusGeometry(.205,.035,8,24),mat,[side*.49,-.02,-3.2],[0,0,0]);
+  const singleTail=[0,2,6].includes(variant),finSide=singleTail?0:side;
+  if(!singleTail||side===1){
+   const finGeo=new THREE.BufferGeometry(),finHeight=[.92,1.18,.95,1.25,1.42,1.08,.92,1.55][variant],finSweep=[1.05,1.22,1.08,1.25,1.42,1.1,.98,1.5][variant];
+   finGeo.setAttribute("position",new THREE.Float32BufferAttribute([finSide*.65,.12,-2.15,finSide*finSweep,.18,-2.85,finSide*finSweep*.9,finHeight,-3.05,finSide*.72,finHeight*.88,-2.35],3));finGeo.computeVertexNormals();
+   const fin=new THREE.Mesh(finGeo,new THREE.MeshStandardMaterial({color,metalness:.5,roughness:.4,side:THREE.DoubleSide}));fin.userData.paintable=true;fin.castShadow=true;g.add(fin);
+  }
+  // Trainer and naval variants use one central engine; other airframes use twin nacelles.
+  if(![0,6].includes(variant)||side===1){
+   const engineX=[0,1,2,3,4,5,6,7].includes(variant)&&[0,6].includes(variant)?0:side*[.43,.46,.52,.49,.58,.55,.44,.62][variant];
+   const intakeRadius=variant===7?.29:variant===5?.27:.25;
+   const intake=add(new THREE.CylinderGeometry(intakeRadius,intakeRadius+.06,.18,20),dark,[engineX,-.03,.05],[Math.PI/2,0,0]);intake.scale.set(1,1,.8);
+   add(new THREE.CylinderGeometry(intakeRadius-.05,intakeRadius,1.05,20),mat,[engineX,-.02,-2.55],[Math.PI/2,0,0]);
+   add(new THREE.CylinderGeometry(intakeRadius-.045,intakeRadius-.045,.12,20),dark,[engineX,-.02,-3.12],[Math.PI/2,0,0]);
+   add(new THREE.TorusGeometry(intakeRadius-.045,.035,8,24),mat,[engineX,-.02,-3.2],[0,0,0]);
+  }
   // Pylons and compact wingtip navigation lights.
   add(new THREE.BoxGeometry(.13,.18,.75),dark,[side*1.75,-.1,-.15]);
   add(new THREE.SphereGeometry(.075,10,8),new THREE.MeshBasicMaterial({color:side<0?0xff4545:0x42e5a4,toneMapped:false}),[side*3.78,.03,-.35]);
