@@ -27,8 +27,11 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function navigationSolution(f={},airport=AIRPORTS[0]){
  const runway=airport.runways[0],heading=((Number(f.heading)||0)%360+360)%360;
  const delta=((runway.heading-heading+540)%360)-180;
- const offset=Number(f.lateralOffset)||0;
- return {airport:airport.name,runway:runway.id,runwayHeading:runway.heading,heading,headingError:delta,crossTrackM:offset,aglM:Math.max(0,Number(f.alt)||0),speedKmh:Math.max(0,Number(f.speed)||0),bearingToRunway:runway.heading,rangeKm:Math.abs(offset)/1000,localizer:Math.abs(delta)<3&&Math.abs(offset)<45?"CAPTURED":Math.abs(delta)<10?"ALIVE":"OFF COURSE"};
+ const offset=Number(f.lateralOffset)||0,x=Number(f.worldX)||0,z=Number(f.worldZ)||0;
+ const rangeKm=Math.hypot(x,z)*.01;
+ const bearingToRunway=rangeKm<.01?runway.heading:((Math.atan2(-x,-z)*180/Math.PI)+360)%360;
+ const relativeBearing=((bearingToRunway-heading+540)%360)-180;
+ return {airport:airport.name,runway:runway.id,runwayHeading:runway.heading,heading,headingError:delta,crossTrackM:offset,aglM:Math.max(0,Number(f.alt)||0),speedKmh:Math.max(0,Number(f.speed)||0),bearingToRunway,relativeBearing,rangeKm,localizer:Math.abs(delta)<3&&Math.abs(offset)<45?"CAPTURED":Math.abs(delta)<10?"ALIVE":"OFF COURSE"};
 }
 export function createReplayBuffer(limit=1800){return {limit,samples:[]};}
 export function recordFlightSample(buffer,f={},timestamp=0){
@@ -82,17 +85,20 @@ export function assessMission(missionId,f={}){
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let buffer=createReplayBuffer(),recorder=null,perf={last:0,frames:0,fps:0,quality:"medium",samples:[]},selectedAirport=AIRPORTS[0];
+let buffer=createReplayBuffer(),recorder=null,perf={last:0,frames:0,fps:0,quality:"medium",samples:[]},selectedAirport=AIRPORTS.find(a=>a.id===localStorage.getItem("skyforge-selected-airport"))||AIRPORTS[0];
 function getState(){return window.__skyforgeGetFlightState?.()||{}}
 function canvasRadar(canvas,f,nav){
  const ctx=canvas.getContext("2d");if(!ctx)return;const w=canvas.width,h=canvas.height,cx=w/2,cy=h/2,r=Math.min(w,h)*.43;
  ctx.clearRect(0,0,w,h);ctx.fillStyle="#061522";ctx.fillRect(0,0,w,h);ctx.strokeStyle="#28516a";ctx.lineWidth=1;
  for(let n=1;n<=3;n++){ctx.beginPath();ctx.arc(cx,cy,r*n/3,0,Math.PI*2);ctx.stroke()}
  ctx.beginPath();ctx.moveTo(cx,cy-r);ctx.lineTo(cx,cy+r);ctx.moveTo(cx-r,cy);ctx.lineTo(cx+r,cy);ctx.stroke();
- ctx.save();ctx.translate(cx,cy);ctx.rotate(-Number(f.heading||0)*Math.PI/180);
+ ctx.save();ctx.translate(cx,cy);
  ctx.fillStyle="#5bdeeb";ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(-7,8);ctx.lineTo(0,4);ctx.lineTo(7,8);ctx.closePath();ctx.fill();
- const off=clamp(Number(f.lateralOffset)||0,-r*2,r*2);ctx.fillStyle="#ffc16e";ctx.beginPath();ctx.arc(clamp(off/100*2,-r,r),-r*.65,4,0,Math.PI*2);ctx.fill();ctx.restore();
- ctx.fillStyle="#9dc6d8";ctx.font="10px sans-serif";ctx.fillText("N",cx-3,13);ctx.fillText(nav.localizer,cx-r, h-9);
+ const bearing=(Number(nav.relativeBearing)||0)*Math.PI/180,range=clamp((Number(nav.rangeKm)||0)/8,0,1)*r;
+ const tx=Math.sin(bearing)*range,ty=-Math.cos(bearing)*range;
+ ctx.strokeStyle="#ffc16e";ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(tx,ty);ctx.stroke();ctx.setLineDash([]);
+ ctx.fillStyle="#ffc16e";ctx.beginPath();ctx.arc(tx,ty,5,0,Math.PI*2);ctx.fill();ctx.restore();
+ ctx.fillStyle="#9dc6d8";ctx.font="10px sans-serif";ctx.fillText("N",cx-3,13);ctx.fillText(nav.localizer+" · "+nav.rangeKm.toFixed(1)+" KM",cx-r,h-9);
 }
 function panelMarkup(){return '<section class="sf-systems-panel"><header><small>FLIGHT SYSTEMS / LIVE NAVIGATION</small><b>TACTICAL RADAR & NAV</b></header><canvas class="sf-radar" width="300" height="220" aria-label="Simplified training navigation radar"></canvas><div class="sf-nav-readouts"><span>DESTINATION <b data-sys="airport">TEZPUR</b></span><span>RUNWAY <b data-sys="runway">09/27</b></span><span>ALIGNMENT <b data-sys="alignment">OFF COURSE</b></span><span>HEADING ERROR <b data-sys="error">0°</b></span></div><label class="sf-airport-select">DESTINATION AIRPORT <select data-sys-airport>'+AIRPORTS.map(a=>'<option value="'+a.id+'">'+esc(a.name)+' · '+a.code+'</option>').join("")+'</select></label><div class="sf-performance-strip"><span>FPS <b data-perf="fps">--</b></span><span>QUALITY <b data-perf="quality">AUTO</b></span><span>RECORDER <b data-perf="rec">READY</b></span></div><button type="button" class="sf-systems-export">EXPORT FLIGHT REPLAY</button></section>'}
 function addMissionHub(){
@@ -104,7 +110,7 @@ function addMissionHub(){
 }
 function mountFlightPanel(){
  const side=$(".flight-sidebar");if(!side||side.querySelector(".sf-systems-panel"))return;
- const holder=document.createElement("div");holder.innerHTML=panelMarkup();const panel=holder.firstElementChild;side.append(panel);
+ const holder=document.createElement("div");holder.innerHTML=panelMarkup();const panel=holder.firstElementChild;side.append(panel);panel.querySelector("[data-sys-airport]").value=selectedAirport.id;
  panel.querySelector("[data-sys-airport]").addEventListener("change",e=>{selectedAirport=AIRPORTS.find(a=>a.id===e.target.value)||AIRPORTS[0];localStorage.setItem("skyforge-selected-airport",selectedAirport.id)});
  panel.querySelector(".sf-systems-export").onclick=()=>exportReplay();
 }
@@ -142,7 +148,7 @@ function watchPerformance(){
 function refreshFlightPanel(){
  const p=$(".sf-systems-panel");if(!p)return;const f=getState(),nav=navigationSolution(f,selectedAirport);
  const put=(k,v)=>{const e=p.querySelector('[data-sys="'+k+'"]');if(e)e.textContent=v};
- put("airport",selectedAirport.name.toUpperCase());put("runway",nav.runway);put("alignment",nav.localizer);put("error",Math.round(nav.headingError)+"°");
+ put("airport",selectedAirport.name.toUpperCase());put("runway",nav.runway);put("alignment",nav.localizer);put("error",Math.round(nav.headingError)+"°");put("range",nav.rangeKm.toFixed(1)+" KM");
  canvasRadar(p.querySelector("canvas"),f,nav);
  if($("#sim3d")&&!recorder)startRecorder();
  if(!$("#sim3d")&&recorder)stopRecorder();
