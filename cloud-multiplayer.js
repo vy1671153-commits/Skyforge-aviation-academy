@@ -25,7 +25,7 @@ function watchGlobal(){
  globalUnsub?.();
  globalUnsub=sdk.onSnapshot(sdk.collection(db,"globalPilots"),snap=>{
   const now=Date.now(),peers=snap.docs.map(d=>({id:d.id,...d.data()})).filter(p=>p.online&&p.updatedAt&&now-p.updatedAt.toMillis()<90000);
-  const count=$("#sfGlobalCount");if(count)count.textContent=String(peers.length);window.__skyforgeGlobalOnlineCount=peers.length;
+  const count=$("#sfGlobalCount");if(count)count.textContent=String(peers.length);window.__skyforgeGlobalOnlineCount=peers.length;window.__skyforgeRemotePilots=peers.filter(p=>p.id!==user?.uid&&p.pose).map(p=>({id:p.id,displayName:p.displayName||"Pilot",pose:p.pose}));
   const roster=$("#sfGlobalRoster");if(roster)roster.innerHTML=peers.map(p=>'<div class="sf-cloud-peer"><b>'+esc(p.displayName||"Pilot")+'</b><span>'+esc(p.rank||"CADET PILOT")+'</span><small>ONLINE'+(p.telemetry?" · "+esc(p.telemetry.speed||"")+" km/h · "+esc(p.telemetry.altitude||"")+" m":"")+'</small></div>').join("")||"<p>No pilots online yet. Be the first to join.</p>";
  },e=>setStatus("Global lobby error: "+e.message));
 }
@@ -54,6 +54,7 @@ window.__skyforgeDeleteAccount=async()=>{
 };
 window.__skyforgeCloudProfile=async p=>{cloudProfile={...cloudProfile,...p}};
 window.__skyforgeCloudPublishTelemetry=async telemetry=>{if(!ready()||!joined)return;try{await ensureGuest();await publishPresence({telemetry})}catch(e){setStatus("Telemetry sync error: "+e.message)}};
+window.__skyforgeCloudPublishPose=async pose=>{if(!ready()||!joined)return;try{await ensureGuest();const clean={x:Number(pose.x)||0,y:Number(pose.y)||0,z:Number(pose.z)||0,heading:Number(pose.heading)||0,speed:Number(pose.speed)||0,altitude:Number(pose.altitude)||0,updatedAt:Date.now()};await publishPresence({pose:clean})}catch(e){setStatus("3D position sync error: "+e.message)}};
 window.__skyforgeCloudSubmitFlight=async payload=>{if(!ready())return;try{await ensureGuest();const id=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);await sdk.setDoc(sdk.doc(db,"flightSubmissions",user.uid,"records",id),{...payload,submittedAt:sdk.serverTimestamp()})}catch(e){setStatus("Cloud score upload failed: "+e.message)}};
 window.addEventListener("beforeunload",()=>{if(user&&joined&&db)sdk.deleteDoc(sdk.doc(db,"globalPilots",user.uid)).catch(()=>{})});
 export async function askSkyforgeTutor(messages){
