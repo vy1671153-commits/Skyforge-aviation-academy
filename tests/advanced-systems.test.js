@@ -30,3 +30,9 @@ test("navigation radar calculates range and relative bearing from simulated worl
  assert.equal(nav.bearingToRunway,180);
  assert.equal(nav.relativeBearing,90);
 });
+
+test("navigation solution reports mission waypoint distance and relative bearing",()=>{
+ const n=navigationSolution({heading:90,worldX:0,worldZ:0,missionWaypoint:{x:0,z:50}},AIRPORTS[0]);
+ assert.equal(n.waypointRangeKm,1);
+ assert.equal(n.waypointRelativeBearing,-90);
+});
