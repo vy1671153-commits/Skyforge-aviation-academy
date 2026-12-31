@@ -551,7 +551,8 @@ function updateRemotePilots(dt=1/60){
    aircraft.userData.targetPosition=new THREE.Vector3();aircraft.userData.targetYaw=0;
    sim.scene.add(aircraft);sim.remotePilots.set(peer.id,aircraft);
   }
-  if(aircraft.userData.aircraftIndex!==(Number(pose.aircraftIndex)||0)){sim.scene.remove(aircraft);aircraft=makeJet(0x4aa7bb,Number(pose.aircraftIndex)||0);aircraft.scale.setScalar(.52);aircraft.userData.remotePilot=true;aircraft.userData.aircraftIndex=Number(pose.aircraftIndex)||0;aircraft.userData.nameLabel=createRemotePilotLabel(peer.displayName);aircraft.add(aircraft.userData.nameLabel);aircraft.userData.targetPosition=new THREE.Vector3();aircraft.userData.targetYaw=0;sim.scene.add(aircraft);sim.remotePilots.set(peer.id,aircraft)}\n  aircraft.userData.targetPosition.set((Number(pose.x)||0)-(Number(flight?.worldX)||0),Number(pose.y)||2,(Number(pose.z)||0)-(Number(flight?.worldZ)||0)+6);
+  if(aircraft.userData.aircraftIndex!==(Number(pose.aircraftIndex)||0)){sim.scene.remove(aircraft);aircraft=makeJet(0x4aa7bb,Number(pose.aircraftIndex)||0);aircraft.scale.setScalar(.52);aircraft.userData.remotePilot=true;aircraft.userData.aircraftIndex=Number(pose.aircraftIndex)||0;aircraft.userData.nameLabel=createRemotePilotLabel(peer.displayName);aircraft.add(aircraft.userData.nameLabel);aircraft.userData.targetPosition=new THREE.Vector3();aircraft.userData.targetYaw=0;sim.scene.add(aircraft);sim.remotePilots.set(peer.id,aircraft)}
+  aircraft.userData.targetPosition.set((Number(pose.x)||0)-(Number(flight?.worldX)||0),Number(pose.y)||2,(Number(pose.z)||0)-(Number(flight?.worldZ)||0)+6);
   aircraft.userData.targetYaw=Math.PI+(Number(pose.heading)||0)*Math.PI/180*.1;
   aircraft.position.lerp(aircraft.userData.targetPosition,blend);
   const yaw=aircraft.rotation.y,target=aircraft.userData.targetYaw;
