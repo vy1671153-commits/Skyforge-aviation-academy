@@ -8,6 +8,7 @@ export const WEATHER = {
   fog:{label:"Fog",wind:2,direction:0,gust:0,rain:0,density:1.015,drag:1,visibility:.18},
   turbulence:{label:"Gusty / turbulence",wind:9,direction:55,gust:8,rain:0,density:1,drag:1.01,visibility:.8}
 };
+import { groundBrakingRate } from "./flight-systems.js";
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function atmosphere(altitudeM=0,weather="calm"){
   const h=clamp(altitudeM,0,11000),t0=288.15-0.0065*h;
@@ -40,13 +41,15 @@ export function stepAdvancedFlight(f,dt,{pitchInput=0,rollInput=0,yawInput=0,sim
   const flap=Math.max(0,Math.min(3,Number(f.flaps)||0));
   const coeff=aeroCoefficients(aoa,flap,f.gear);
   const lift=q*wingArea*coeff.cl;
-  const drag=q*wingArea*coeff.cd*(w.drag||1);
-  const thrust=f.engine?thrustMax*clamp(f.throttle,0,1):0;
+  const drag=q*wingArea*coeff.cd*(w.drag||1)*(f.airbrake?1.65:1);
+  const brakingOnGround=!!f.brake&&f.alt<3;
+  const thrust=f.engine&&!brakingOnGround?thrustMax*clamp(f.throttle,0,1):0;
   const gammaRate=airSpeed>12?(lift*Math.cos((f.roll||0)*Math.PI/180)-mass*gravity*Math.cos(gamma))/(mass*airSpeed):0;
   f.flightPathAngle=clamp((gamma+gammaRate*dt)*180/Math.PI,-45,35);
   const gammaNew=f.flightPathAngle*Math.PI/180;
   let accel=(thrust-drag)/mass-gravity*Math.sin(gammaNew);
-  if(f.brake&&f.alt<3)accel-=3.2;
+  if(brakingOnGround)accel-=groundBrakingRate(f.speed,{wheelBrake:true,airbrake:!!f.airbrake})*.55/3.6;
+  else if(f.airbrake&&f.alt<3)accel-=groundBrakingRate(f.speed,{airbrake:true})/3.6;
   f.speed=clamp((oldSpeed+accel*dt)*3.6,0,900);
   f.vertical=airSpeed*Math.sin(gammaNew);
   f.alt=Math.max(0,(f.alt||0)+f.vertical*dt);
