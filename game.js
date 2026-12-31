@@ -300,15 +300,29 @@ function createScene(host,opts={}){
  runwayGroup.scale.set(airportConfig.width,1,airportConfig.length);
  runwayGroup.rotation.y=(airportConfig.heading-90)*Math.PI/180;
  const concrete=new THREE.MeshStandardMaterial({color:0x65717a,roughness:.9}),glassTower=new THREE.MeshStandardMaterial({color:0x183d52,metalness:.3,roughness:.2}),buildingMat=new THREE.MeshStandardMaterial({color:0x8997a1,roughness:.85});
- const terminal=new THREE.Group();terminal.position.set(20,-.25,-38);terminal.add(new THREE.Mesh(new THREE.BoxGeometry(17,4,9),buildingMat));const terminalGlass=new THREE.Mesh(new THREE.BoxGeometry(17,1.7,.12),glassTower);terminalGlass.position.set(0,.25,4.56);terminal.add(terminalGlass);scene.add(terminal);
- const tower=new THREE.Group();tower.position.set(29,-.3,-30);const shaft=new THREE.Mesh(new THREE.BoxGeometry(2.2,12,2.2),concrete);shaft.position.y=6;tower.add(shaft);const cab=new THREE.Mesh(new THREE.BoxGeometry(4.5,2.4,4.5),glassTower);cab.position.y=12.5;tower.add(cab);const roof=new THREE.Mesh(new THREE.BoxGeometry(5,.35,5),concrete);roof.position.y=13.9;tower.add(roof);scene.add(tower);
- const taxiway=new THREE.Mesh(new THREE.PlaneGeometry(8,55),new THREE.MeshStandardMaterial({color:0x404b52,roughness:1}));taxiway.rotation.x=-Math.PI/2;taxiway.position.set(12,-.46,-10);scene.add(taxiway);
+ const terminal=new THREE.Group();terminal.position.set(20,-.25,-38);terminal.add(new THREE.Mesh(new THREE.BoxGeometry(17,4,9),buildingMat));const terminalGlass=new THREE.Mesh(new THREE.BoxGeometry(17,1.7,.12),glassTower);terminalGlass.position.set(0,.25,4.56);terminal.add(terminalGlass);scene.add(terminal);terminal.visible=airportId!=="carrier";
+ const tower=new THREE.Group();tower.position.set(29,-.3,-30);const shaft=new THREE.Mesh(new THREE.BoxGeometry(2.2,12,2.2),concrete);shaft.position.y=6;tower.add(shaft);const cab=new THREE.Mesh(new THREE.BoxGeometry(4.5,2.4,4.5),glassTower);cab.position.y=12.5;tower.add(cab);const roof=new THREE.Mesh(new THREE.BoxGeometry(5,.35,5),concrete);roof.position.y=13.9;tower.add(roof);scene.add(tower);tower.visible=airportId!=="carrier";
+ const taxiway=new THREE.Mesh(new THREE.PlaneGeometry(8,55),new THREE.MeshStandardMaterial({color:0x404b52,roughness:1}));taxiway.rotation.x=-Math.PI/2;taxiway.position.set(12,-.46,-10);scene.add(taxiway);taxiway.visible=airportId!=="carrier";
  if(airportConfig.terrain==="mountain"||airportConfig.terrain==="valley"){
   for(let n=0;n<13;n++){const peak=new THREE.Mesh(new THREE.ConeGeometry(13+(n%3)*5,35+(n%4)*13,7),new THREE.MeshStandardMaterial({color:n%2?0x425a57:0x64736b,roughness:1}));peak.position.set((n-6)*27,-3,-115-(n%3)*23);scene.add(peak)}
+  if(airportConfig.terrain==="valley"){
+   const riverPoints=[new THREE.Vector3(-190,-.58,-150),new THREE.Vector3(-115,-.58,-95),new THREE.Vector3(-150,-.58,-20),new THREE.Vector3(-85,-.58,55),new THREE.Vector3(-150,-.58,150)];
+   const river=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(riverPoints),80,5,8,false),new THREE.MeshStandardMaterial({color:0x287d91,roughness:.25,metalness:.08}));scene.add(river);
+   for(let n=0;n<22;n++){const tree=new THREE.Group();const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.26,2.2,6),new THREE.MeshStandardMaterial({color:0x584332}));trunk.position.y=1.1;tree.add(trunk);const crown=new THREE.Mesh(new THREE.ConeGeometry(1.35,3.7,7),new THREE.MeshStandardMaterial({color:n%2?0x315d49:0x477052,roughness:1}));crown.position.y=3.5;tree.add(crown);tree.position.set((n%2?1:-1)*(25+(n%5)*9),-.45,-145+n*12);scene.add(tree)}
+  }else{
+   for(let n=0;n<8;n++){const ridge=new THREE.Mesh(new THREE.ConeGeometry(5,24,5),new THREE.MeshStandardMaterial({color:0x78827b,roughness:1}));ridge.position.set((n-4)*16,-.3,-52-n*8);scene.add(ridge)}
+   for(let n=0;n<6;n++){const light=new THREE.Mesh(new THREE.SphereGeometry(.34,8,8),new THREE.MeshBasicMaterial({color:0xffc86e,toneMapped:false}));light.position.set((n-2.5)*5,.45,55+n*5);scene.add(light)}
+  }
  }
  if(airportConfig.terrain==="coast"||airportConfig.terrain==="carrier"){
   const water=new THREE.Mesh(new THREE.PlaneGeometry(650,650),new THREE.MeshStandardMaterial({color:0x164a65,roughness:.38,metalness:.12}));water.rotation.x=-Math.PI/2;water.position.set(0,-.62,-45);scene.add(water);
   if(airportConfig.terrain==="coast"){const beach=new THREE.Mesh(new THREE.PlaneGeometry(90,24),new THREE.MeshStandardMaterial({color:0xb4a17a,roughness:1}));beach.rotation.x=-Math.PI/2;beach.position.set(-35,-.57,-45);scene.add(beach)}
+ }
+ if(airportConfig.terrain==="coast"){
+  const lighthouse=new THREE.Group();lighthouse.position.set(-58,0,-75);
+  const towerBody=new THREE.Mesh(new THREE.CylinderGeometry(1.5,2.4,13,12),new THREE.MeshStandardMaterial({color:0xe2e0d3,roughness:.8}));towerBody.position.y=6.5;lighthouse.add(towerBody);
+  const lantern=new THREE.Mesh(new THREE.CylinderGeometry(2.1,2.1,2,12),glassTower);lantern.position.y=13.5;lighthouse.add(lantern);
+  const beacon=new THREE.PointLight(0xffd77a,2.4,75);beacon.position.y=14;lighthouse.add(beacon);scene.add(lighthouse);
  }
  if(airportConfig.terrain==="desert"){
   for(let n=0;n<9;n++){const mesa=new THREE.Mesh(new THREE.CylinderGeometry(8+(n%3)*4,12+(n%3)*5,12+(n%4)*5,7),new THREE.MeshStandardMaterial({color:0x92734f,roughness:1}));mesa.position.set((n-4)*34,4,-110-(n%2)*30);scene.add(mesa)}
@@ -316,6 +330,9 @@ function createScene(host,opts={}){
  if(airportConfig.terrain==="carrier"){
   const hull=new THREE.Mesh(new THREE.BoxGeometry(33,2.2,205),new THREE.MeshStandardMaterial({color:0x293c4b,metalness:.5,roughness:.6}));hull.position.set(0,-1.5,-24);scene.add(hull);
   const island=new THREE.Mesh(new THREE.BoxGeometry(8,10,12),buildingMat);island.position.set(20,4,-70);scene.add(island);
+  for(const z of [12,5,-2,-9]){const wire=new THREE.Mesh(new THREE.BoxGeometry(27,.055,.09),new THREE.MeshStandardMaterial({color:0xd8e0e4,metalness:.82,roughness:.25}));wire.position.set(0,-.28,z);scene.add(wire)}
+  const deckCentre=new THREE.Mesh(new THREE.PlaneGeometry(.18,190),new THREE.MeshBasicMaterial({color:0xf4c95e}));deckCentre.rotation.x=-Math.PI/2;deckCentre.position.set(0,-.255,-24);scene.add(deckCentre);
+  const landingOptic=new THREE.Group();landingOptic.position.set(-13,.4,-70);for(let n=0;n<5;n++){const lamp=new THREE.Mesh(new THREE.SphereGeometry(.24,8,8),new THREE.MeshBasicMaterial({color:n===2?0xff4e45:0xffc66b,toneMapped:false}));lamp.position.set(0,n*.42,0);landingOptic.add(lamp)}scene.add(landingOptic);
  }
  const naturalBackdrop=addNaturalAirportBackdrop(scene,!!opts.night,quality);const airportDetails=addAirportEnvironment(scene,!!opts.night);const route=opts.route?addRouteMission(scene):null;
  const jet=makeJet(opts.jetColor||0x9eafbd);scene.add(jet);
