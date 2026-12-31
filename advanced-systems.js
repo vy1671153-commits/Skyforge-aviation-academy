@@ -61,15 +61,15 @@ export function assessMission(missionId,f={}){
  const touchdown=!!f.landed&&touch.validRunway!==false;
  const checks={
   emergency:[
+   Number(touch.speed??f.speed)>0&&Number(touch.speed??f.speed)<=420,
    !!atc.mayday,
-   !!f.emergencyTriggered,
-   Number(touch.speed??f.speed)<=420,
-   !!touch.gear&&!!atc.landingClearance&&touchdown
+   !!touch.gear&&touch.validRunway!==false&&!!atc.landingClearance,
+   touchdown
   ],
   mountain:[
+   !!f.navigationReached,
    Number(f.maxAltitude??f.alt)>=250&&Number(f.maxAltitude??f.alt)<=3500,
    Number(f.maxBank??Math.abs(f.roll||0))<=45,
-   !!f.navigationReached,
    touchdown
   ],
   aerobatics:[
@@ -79,10 +79,10 @@ export function assessMission(missionId,f={}){
    touchdown
   ],
   carrier:[
-   !!touch.gear,
    headingError<=8,
+   !!touch.gear,
    Math.abs(Number(touch.vertical??f.vertical)||0)<=5,
-   touchdown&&Number(touch.lateralOffset||0)<=14&&!!atc.landingClearance
+   touchdown&&Number(touch.lateralOffset||0)<=14&&!!atc.landingClearance&&Number(touch.speed??f.speed)<=320
   ]
  }[missionId]||[];
  return {complete:checks.length>0&&checks.every(Boolean),completedObjectives:checks.filter(Boolean).length,totalObjectives:checks.length,objectives:checks.map((complete,index)=>({index,complete}))};
