@@ -45,3 +45,13 @@ test("landing clearance is denied until airborne and requires readback",()=>{
  processATCMessage(s,"cleared to land runway 09");
  assert.equal(s.landingClearance,true);
 });
+
+test("MAYDAY receives priority and can obtain emergency landing clearance",()=>{
+ const s=createATCState();
+ const distress=processATCMessage(s,"MAYDAY MAYDAY MAYDAY, SKYFORGE 01");
+ assert.equal(s.mayday,true);assert.equal(distress.emergency,true);
+ processATCMessage(s,"request emergency landing runway 09");
+ assert.equal(s.landingClearance,false);
+ const readback=processATCMessage(s,"cleared to land runway 09");
+ assert.equal(s.landingClearance,true);assert.match(readback.reply,/Emergency landing clearance confirmed/i);
+});
