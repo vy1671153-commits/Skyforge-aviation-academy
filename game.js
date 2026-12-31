@@ -201,10 +201,47 @@ function applySceneryPreset(scene,type){
  if(!scene)return;
  const old=scene.getObjectByName("sfScenery");if(old)scene.remove(old);if(!type||type==="standard")return;
  const group=new THREE.Group();group.name="sfScenery";
- const palette={alpine:[0x506b68,0xd6e4e8],coastal:[0x17627c,0x4b8272],desert:[0x9b744e,0xd2b078],city:[0x303d50,0x697b8a]};
- const p=palette[type]||palette.alpine;
- for(let n=0;n<16;n++){let mesh;if(type==="city"){mesh=new THREE.Mesh(new THREE.BoxGeometry(4+(n%3),5+(n%5)*2,4),new THREE.MeshStandardMaterial({color:p[1],roughness:.9}));mesh.position.set((n%2?1:-1)*(18+Math.floor(n/2)*9),2.5+(n%5),-45-n*13)}else{mesh=new THREE.Mesh(new THREE.ConeGeometry(7+(n%3)*2,18+(n%4)*7,7),new THREE.MeshStandardMaterial({color:n%2?p[0]:p[1],roughness:1}));mesh.position.set((n%2?1:-1)*(22+Math.floor(n/2)*8),7,-55-n*16)}group.add(mesh)}
- scene.add(group);scene.background.setHex(type==="coastal"?0x6aa2bb:type==="desert"?0xb98d5d:type==="city"?0x5e7082:0x7592a0);
+ const palettes={alpine:{hill:0x617a70,high:0xb8c9c7,tree:0x355443,sky:0x7592a0},coastal:{hill:0x628a70,high:0x9abf9d,tree:0x39705d,sky:0x6aa2bb},desert:{hill:0xb38b5b,high:0xd4b27b,tree:0x92744f,sky:0xb98d5d},city:{hill:0x536675,high:0x82939c,tree:0x456052,sky:0x5e7082}};
+ const p=palettes[type]||palettes.alpine;
+ const hillMat=new THREE.MeshStandardMaterial({color:p.hill,roughness:1}),highMat=new THREE.MeshStandardMaterial({color:p.high,roughness:1}),treeMat=new THREE.MeshStandardMaterial({color:p.tree,roughness:1});
+ // Smooth, overlapping landforms create a natural horizon instead of repeated cones.
+ if(type!=="city"){
+  for(let n=0;n<18;n++){
+   const side=n%2?1:-1,scale=1+(n%4)*.22;
+   const hill=new THREE.Mesh(new THREE.SphereGeometry(1,22,16),n%3===0?highMat:hillMat);
+   hill.scale.set((10+(n%5)*4)*scale,(5+(n%4)*2)*scale,(17+(n%6)*4)*scale);
+   hill.position.set(side*(27+(n*13%76)),1.8+(n%4)*1.1,-42-(n*19%190));group.add(hill);
+  }
+  if(type==="coastal"){
+   const water=new THREE.Mesh(new THREE.PlaneGeometry(150,260),new THREE.MeshStandardMaterial({color:0x246b88,metalness:.12,roughness:.28}));
+   water.rotation.x=-Math.PI/2;water.position.set(95,-.43,-55);group.add(water);
+   const shore=new THREE.Mesh(new THREE.PlaneGeometry(22,250),new THREE.MeshStandardMaterial({color:0xc2a779,roughness:1}));shore.rotation.x=-Math.PI/2;shore.position.set(25,-.42,-55);group.add(shore);
+  }
+  if(type==="alpine"){
+   const snow=new THREE.MeshStandardMaterial({color:0xd5e0df,roughness:1});
+   for(let n=0;n<8;n++){const cap=new THREE.Mesh(new THREE.SphereGeometry(1,16,10),snow);cap.scale.set(5+(n%3)*2,2.3,7);cap.position.set((n%2?1:-1)*(45+n*5),8+(n%3)*2,-85-n*16);group.add(cap)}
+  }
+  if(type==="desert"){
+   const duneMat=new THREE.MeshStandardMaterial({color:0xc9a16c,roughness:1});
+   for(let n=0;n<10;n++){const dune=new THREE.Mesh(new THREE.SphereGeometry(1,20,12),duneMat);dune.scale.set(22+(n%3)*8,3.5,16+(n%4)*5);dune.position.set((n%2?1:-1)*(28+n*5),-.2,-35-n*19);group.add(dune)}
+  }
+ }else{
+  // Rounded cylindrical skyline with varied heights and roof crowns.
+  const towerMats=[0x61798a,0x718995,0x4c6377].map(color=>new THREE.MeshStandardMaterial({color,roughness:.72,metalness:.12}));
+  for(let n=0;n<18;n++){
+   const side=n%2?1:-1,x=side*(34+(n*17%54)),z=-48-(n*21%180),h=7+(n*11%22),r=2.1+(n%4)*.7;
+   const tower=new THREE.Mesh(new THREE.CylinderGeometry(r*.88,r,h,16,1),towerMats[n%3]);tower.position.set(x,h/2-.4,z);group.add(tower);
+   const roof=new THREE.Mesh(new THREE.SphereGeometry(r,14,8,0,Math.PI*2,0,Math.PI/2),highMat);roof.position.set(x,h-.4,z);group.add(roof);
+   const glass=new THREE.Mesh(new THREE.CylinderGeometry(r*.9,r*.9,.12,16),new THREE.MeshBasicMaterial({color:0x9dd8e5}));glass.position.set(x,h*.68,z);group.add(glass);
+  }
+ }
+ // Rounded tree clusters continue the landscape on every preset.
+ if(type!=="desert"&&type!=="city"){
+  for(let n=0;n<24;n++){const side=n%2?1:-1,x=side*(28+(n*19%64)),z=52-(n*27%200),tree=new THREE.Group();tree.position.set(x,-.35,z);
+   const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.11,.17,1.25,8),new THREE.MeshStandardMaterial({color:0x493a2b}));trunk.position.y=.6;tree.add(trunk);
+   const crown=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),treeMat);crown.scale.set(1.25,1.7,1.2);crown.position.y=1.75;tree.add(crown);group.add(tree)}
+ }
+ scene.add(group);scene.background.setHex(p.sky);
 }
 function applyWeatherVisuals(scene,type){
  if(!scene)return;
