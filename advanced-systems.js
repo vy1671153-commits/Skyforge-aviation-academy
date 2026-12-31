@@ -32,7 +32,10 @@ export function navigationSolution(f={},airport=AIRPORTS[0]){
  const rangeKm=Math.hypot(dx,dz)*.02;
  const bearingToRunway=rangeKm<.01?runway.heading:((Math.atan2(dx,dz)*180/Math.PI)+360)%360;
  const relativeBearing=((bearingToRunway-heading+540)%360)-180;
- const waypoint=f.missionWaypoint,wpdx=waypoint?Number(waypoint.x)-x:0,wpdz=waypoint?Number(waypoint.z)-z:0;\n const waypointRangeKm=waypoint?Math.hypot(wpdx,wpdz)*.02:null;\n const waypointBearing=waypoint?((Math.atan2(wpdx,wpdz)*180/Math.PI)+360)%360:null;\n const waypointRelativeBearing=waypoint?((waypointBearing-heading+540)%360)-180:null;
+ const waypoint=f.missionWaypoint,wpdx=waypoint?Number(waypoint.x)-x:0,wpdz=waypoint?Number(waypoint.z)-z:0;
+ const waypointRangeKm=waypoint?Math.hypot(wpdx,wpdz)*.02:null;
+ const waypointBearing=waypoint?((Math.atan2(wpdx,wpdz)*180/Math.PI)+360)%360:null;
+ const waypointRelativeBearing=waypoint?((waypointBearing-heading+540)%360)-180;
  return {airport:airport.name,runway:runway.id,runwayHeading:runway.heading,heading,headingError:delta,crossTrackM:offset,aglM:Math.max(0,Number(f.alt)||0),speedKmh:Math.max(0,Number(f.speed)||0),bearingToRunway,relativeBearing,rangeKm,waypointRangeKm,waypointRelativeBearing,localizer:Math.abs(delta)<3&&Math.abs(offset)<45?"CAPTURED":Math.abs(delta)<10?"ALIVE":"OFF COURSE"};
 }
 export function createReplayBuffer(limit=1800){return {limit,samples:[]};}
@@ -100,7 +103,8 @@ function canvasRadar(canvas,f,nav){
  const tx=Math.sin(bearing)*range,ty=-Math.cos(bearing)*range;
  ctx.strokeStyle="#ffc16e";ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(tx,ty);ctx.stroke();ctx.setLineDash([]);
  ctx.fillStyle="#ffc16e";ctx.beginPath();ctx.arc(tx,ty,5,0,Math.PI*2);ctx.fill();ctx.restore();
- if(nav.waypointRangeKm!==null){const wb=(Number(nav.waypointRelativeBearing)||0)*Math.PI/180,wr=clamp((Number(nav.waypointRangeKm)||0)/8,0,1)*r;ctx.fillStyle="#79e2a2";ctx.beginPath();ctx.arc(Math.sin(wb)*wr,-Math.cos(wb)*wr,4,0,Math.PI*2);ctx.fill()}\n ctx.fillStyle="#9dc6d8";ctx.font="10px sans-serif";ctx.fillText("N",cx-3,13);ctx.fillText(nav.localizer+" · "+nav.rangeKm.toFixed(1)+" KM",cx-r,h-9);
+ if(nav.waypointRangeKm!==null){const wb=(Number(nav.waypointRelativeBearing)||0)*Math.PI/180,wr=clamp((Number(nav.waypointRangeKm)||0)/8,0,1)*r;ctx.fillStyle="#79e2a2";ctx.beginPath();ctx.arc(Math.sin(wb)*wr,-Math.cos(wb)*wr,4,0,Math.PI*2);ctx.fill()}
+ ctx.fillStyle="#9dc6d8";ctx.font="10px sans-serif";ctx.fillText("N",cx-3,13);ctx.fillText(nav.localizer+" · "+nav.rangeKm.toFixed(1)+" KM",cx-r,h-9);
 }
 function panelMarkup(){return '<section class="sf-systems-panel"><header><small>FLIGHT SYSTEMS / LIVE NAVIGATION</small><b>TACTICAL RADAR & NAV</b></header><canvas class="sf-radar" width="300" height="220" aria-label="Simplified training navigation radar"></canvas><div class="sf-nav-readouts"><span>DESTINATION <b data-sys="airport">TEZPUR</b></span><span>RUNWAY <b data-sys="runway">09/27</b></span><span>ALIGNMENT <b data-sys="alignment">OFF COURSE</b></span><span>HEADING ERROR <b data-sys="error">0°</b></span><span>RANGE <b data-sys="range">0.0 KM</b></span><span>WAYPOINT <b data-sys="waypoint">—</b></span></div><label class="sf-airport-select">DESTINATION AIRPORT <select data-sys-airport disabled aria-label="Selected sortie airport">'+AIRPORTS.map(a=>'<option value="'+a.id+'">'+esc(a.name)+' · '+a.code+'</option>').join("")+'</select></label><div class="sf-performance-strip"><span>FPS <b data-perf="fps">--</b></span><span>QUALITY <b data-perf="quality">AUTO</b></span><span>RECORDER <b data-perf="rec">READY</b></span></div><button type="button" class="sf-systems-export">EXPORT FLIGHT REPLAY</button></section>'}
 function addMissionHub(){
