@@ -37,3 +37,12 @@ export function pitchCommand({pullBack=false,pushForward=false,joystickY=0}={}){
  const stick=Math.max(-1,Math.min(1,Number(joystickY)||0));
  return Math.max(-1,Math.min(1,keyboard+stick));
 }
+
+export function classifyLandingSafety(f,{runwayHalfWidth=6.5,contactHeight=.05,landingClearance=true,maxTouchdownSpeed=420,maxSinkRate=8}={}){
+ const contact=classifyGroundContact(f,{runwayHalfWidth,contactHeight});
+ if(contact!=="runway")return contact;
+ if(!landingClearance)return "unauthorized";
+ if(Number(f.vertical||0)<-Math.abs(maxSinkRate))return "hard-landing";
+ if(Number(f.speed||0)>maxTouchdownSpeed)return "excessive-speed";
+ return "safe";
+}
