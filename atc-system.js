@@ -26,11 +26,11 @@ export function processATCMessage(state,message){
   return say("Negative readback. Repeat the taxi route to runway 09 and the hold-short instruction.");
  }
  if(state.stage==="takeoff-request"){
-  if(text.includes("takeoff")&&(text.includes("request")||text.includes("ready")||text.includes("departure"))&&state.taxiClearance){state.stage="takeoff-readback";return say("SKYFORGE 01, runway 09, cleared for take-off. Read back the runway and clearance.");}
+  if(/take ?off/.test(text)&&(text.includes("request")||text.includes("ready")||text.includes("departure"))&&state.taxiClearance){state.stage="takeoff-readback";return say("SKYFORGE 01, runway 09, cleared for take-off. Read back the runway and clearance.");}
   return say("SKYFORGE 01, hold short runway 09. When ready, request take-off clearance.");
  }
  if(state.stage==="takeoff-readback"){
-  if(text.includes("cleared")&&text.includes("takeoff")&&runwayReadback(text)){state.takeoffClearance=true;state.stage="departure";return say("Readback correct. Take-off clearance acknowledged. SKYFORGE 01, wind calm in this training scenario. Report airborne.");}
+  if(text.includes("cleared")&&/take ?off/.test(text)&&runwayReadback(text)){state.takeoffClearance=true;state.stage="departure";return say("Readback correct. Take-off clearance acknowledged. SKYFORGE 01, wind calm in this training scenario. Report airborne.");}
   return say("Incorrect readback. State 'cleared for take-off runway 09'.");
  }
  if(state.stage==="departure"){
@@ -116,7 +116,9 @@ function beginSortie(mode,launch){
  state=createATCState(mode);window.__skyforgeATCState=state;sortieMode=mode;launchCallback=launch;radioPanel=null;
  showPreflight();
 }
-window.__skyforgeATCState=state;
-window.__skyforgeATCStartSortie=beginSortie;
-window.addEventListener("DOMContentLoaded",()=>{const observer=new MutationObserver(()=>{if(document.querySelector(".flight-sidebar"))ensureRadioPanel()});observer.observe(document.body,{childList:true,subtree:true})});
-if(document.readyState!=="loading"){const observer=new MutationObserver(()=>{if(document.querySelector(".flight-sidebar"))ensureRadioPanel()});observer.observe(document.body,{childList:true,subtree:true})}
+if(typeof window!=="undefined"){
+ window.__skyforgeATCState=state;
+ window.__skyforgeATCStartSortie=beginSortie;
+ const observer=new MutationObserver(()=>{if(document.querySelector(".flight-sidebar"))ensureRadioPanel()});
+ observer.observe(document.body,{childList:true,subtree:true});
+}
