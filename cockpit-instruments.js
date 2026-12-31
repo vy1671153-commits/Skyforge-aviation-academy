@@ -3,7 +3,8 @@ export function getCockpitMetrics(f={}){
  const speed=Math.max(0,Number(f.speed)||0),alt=Math.max(0,Number(f.alt)||0),heading=((Math.round(Number(f.heading)||0)%360)+360)%360;
  const vertical=Number(f.vertical)||0,fuel=Math.max(0,Math.min(100,Number(f.fuel??100))),rpm=Math.max(0,Math.min(10000,Number(f.throttle)||0)*10000);
  const atc=f.atc||{},warnings=[];
- if(fuel<20)warnings.push("FUEL LOW");\n if(f.stallWarning)warnings.push("STALL WARNING");
+ if(fuel<20)warnings.push("FUEL LOW");
+ if(f.stallWarning)warnings.push("STALL WARNING");
  if(f.hasTakenOff&&alt<100&&!f.gear)warnings.push("LANDING GEAR UP");
  if(f.hasTakenOff&&alt<60&&vertical< -7)warnings.push("HIGH DESCENT RATE");
  if(speed>850)warnings.push("OVERSPEED");
