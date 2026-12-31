@@ -22,7 +22,7 @@ if (THREE) {
 }
 import { stepAdvancedFlight } from "./advanced-flight.js";
 import { createFrameStepper } from "./frame-pacing.js";
-import { updateLateralPosition, classifyGroundContact, scoreTrainingHit } from "./flight-systems.js";
+import { updateLateralPosition, classifyGroundContact, scoreTrainingHit, groundBrakingRate, pitchCommand } from "./flight-systems.js";
 import { assessMission, MISSIONS } from "./advanced-systems.js";
 
 const $ = (s, root=document) => root.querySelector(s);
@@ -92,11 +92,36 @@ function updateEngineEffects(){
  if(!sim?.jet?.userData.engineFlames||!flight)return;const power=flight.engine?flight.throttle:0;
  for(let i=0;i<sim.jet.userData.engineFlames.length;i++){const flame=sim.jet.userData.engineFlames[i],core=i%2===1;flame.visible=power>.3;flame.material.opacity=flame.visible?(core ? 0.45 : 0.28+power*.65):0;flame.scale.setScalar(core ? 0.65+power*.55 : 0.55+power*1.15)}
 }
+function createAnimatedLandingGear(jet){
+ if(!jet||jet.userData.animatedGear)return;
+ const metal=new THREE.MeshStandardMaterial({color:0x9eabb5,metalness:.82,roughness:.3});
+ const rubber=new THREE.MeshStandardMaterial({color:0x10151b,metalness:.05,roughness:.92});
+ const hub=new THREE.MeshStandardMaterial({color:0x687987,metalness:.78,roughness:.34});
+ const paint=new THREE.MeshStandardMaterial({color:0x687d8c,metalness:.62,roughness:.4});
+ const units=[],gearRoot=new THREE.Group(),parentScale=Math.max(.001,Math.abs(jet.scale?.x||1));gearRoot.name="sfAnimatedGearAssembly";gearRoot.scale.setScalar(1/parentScale);jet.add(gearRoot);
+ const addUnit=(name,x,z,side,radius,width)=>{
+  const pivot=new THREE.Group();pivot.name="sfAnimatedGear_"+name;pivot.position.set(x,-.13,z);
+  const strut=new THREE.Mesh(new THREE.CylinderGeometry(.035,.055,.52,12),metal);strut.position.y=-.25;pivot.add(strut);
+  const brace=new THREE.Mesh(new THREE.CylinderGeometry(.018,.024,.31,8),hub);brace.position.set(side*.09,-.22,.015);brace.rotation.z=side*.28;pivot.add(brace);
+  const wheel=new THREE.Group();wheel.position.set(side*.04,-.51,0);
+  const tyre=new THREE.Mesh(new THREE.TorusGeometry(radius*.72,radius*.28,10,22),rubber);tyre.rotation.y=Math.PI/2;wheel.add(tyre);
+  const rim=new THREE.Mesh(new THREE.CylinderGeometry(radius*.47,radius*.47,width,16),hub);rim.rotation.z=Math.PI/2;wheel.add(rim);
+  const axle=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,width*1.45,10),metal);axle.rotation.z=Math.PI/2;wheel.add(axle);
+  pivot.add(wheel);gearRoot.add(pivot);
+  const doorPivot=new THREE.Group();doorPivot.name="sfGearDoor_"+name;doorPivot.position.set(x,-.105,z);
+  const door=new THREE.Mesh(new THREE.BoxGeometry(name==="nose"?.34:.48,.035,name==="nose"?.82:.9),paint);door.position.x=side*(name==="nose"?.08:.16);doorPivot.add(door);gearRoot.add(doorPivot);
+  units.push({pivot,doorPivot,side});
+ };
+ addUnit("left-main",-.78,-.55,-1,.19,.12);
+ addUnit("right-main",.78,-.55,1,.19,.12);
+ addUnit("nose",0,1.3,1,.145,.1);
+ jet.userData.animatedGear=units;
+}
 function updateGearVisuals(j,f){
- if(!j||!f)return;const tr=f.gearTransition;let down=f.gear?1:0;
- if(tr){const t=THREE.MathUtils.clamp((performance.now()-tr.start)/2000,0,1),ease=t*t*(3-2*t);down=(tr.from?1:0)+((tr.to?1:0)-(tr.from?1:0))*ease;if(t>=1)f.gearTransition=null}
- if(j.userData.gearParts){for(const part of j.userData.gearParts){part.position.y=-.08-.55*down;part.scale.setScalar(.72+.28*down)}}
- if(j.userData.gearNodes){for(const part of j.userData.gearNodes)part.visible=down>.12}
+ if(!j||!f)return;const tr=f.gearTransition;let down=f.gear?1:0,doorPulse=0;
+ if(tr){const t=THREE.MathUtils.clamp((performance.now()-tr.start)/3000,0,1),ease=t*t*(3-2*t);down=(tr.from?1:0)+((tr.to?1:0)-(tr.from?1:0))*ease;doorPulse=Math.sin(Math.PI*ease);if(t>=1)f.gearTransition=null}
+ if(j.userData.animatedGear){for(const unit of j.userData.animatedGear){unit.pivot.rotation.x=(1-down)*1.42;unit.doorPivot.rotation.z=unit.side*doorPulse*1.05}}
+ if(j.userData.gearNodes){for(const part of j.userData.gearNodes)part.visible=false}
 }
 function makeJet(color=0x9eafbd){
  const g=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color,metalness:.58,roughness:.38}),dark=new THREE.MeshStandardMaterial({color:0x172c40,metalness:.62,roughness:.38}),glass=new THREE.MeshPhysicalMaterial({color:0x397f9a,metalness:.35,roughness:.12,transparent:true,opacity:.28,clearcoat:1,clearcoatRoughness:.08});
@@ -126,19 +151,7 @@ function makeJet(color=0x9eafbd){
  // Raised two-piece canopy and nose sensor.
  const canopy=add(new THREE.SphereGeometry(1,20,14),glass,[0,.32,1.05]);canopy.scale.set(.34,.28,.86);
  add(new THREE.SphereGeometry(.09,12,8),dark,[0,.04,3.35]);
- // Landing gear remains retractable and keeps the original animation hook.
- const gearParts=[];
- for(const side of [-1,1]){
-  const gear=new THREE.Group();gear.name="sfMainGear"+side;
-  const strut=new THREE.Mesh(new THREE.CylinderGeometry(.045,.06,.62,10),dark);strut.position.set(0,-.28,0);gear.add(strut);
-  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.12,18),dark);wheel.rotation.z=Math.PI/2;wheel.position.set(0,-.58,.05);gear.add(wheel);
-  gear.position.set(side*.9,-.08,-.92);g.add(gear);gearParts.push(gear);
- }
- const noseGear=new THREE.Group();noseGear.name="sfNoseGear";
- const noseStrut=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,.48,10),dark);noseStrut.position.set(0,-.22,0);noseGear.add(noseStrut);
- const noseWheel=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.1,14),dark);noseWheel.rotation.z=Math.PI/2;noseWheel.position.set(0,-.47,0);noseGear.add(noseWheel);
- noseGear.position.set(0,-.08,1.75);g.add(noseGear);gearParts.push(noseGear);
- g.userData.gearParts=gearParts;g.userData.fallbackAircraft=true;addCockpitInterior(g);addEngineEffects(g);
+ // Three-point retractable gear with articulated pivots, wheels and doors.\n createAnimatedLandingGear(g);g.userData.fallbackAircraft=true;addCockpitInterior(g);addEngineEffects(g);
  // Distinct procedural silhouettes for the eight fictional SKYFORGE airframes.
  const variant=Math.max(0,Math.min(7,Number(state.selected)||0));
  const wingSpan=[1.18,1.02,.94,1.0,1.12,1.28,1.05,1.38][variant];
@@ -165,7 +178,7 @@ function loadRealAircraft(sim,baseColor=0x9eafbd){
   if(!template||!sim.scene||!sim.jet||!sim.renderer?.domElement?.isConnected)return;
   const model=template.clone(true),bounds=new THREE.Box3().setFromObject(template),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3()),scale=5.8/(Math.max(size.x,size.z)||1);
   model.scale.setScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
-  const gearNodes=[];model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.metalness=Math.min(.75,o.material.metalness??.35);o.material.roughness=Math.max(.28,o.material.roughness??.5)}}if(/gear|wheel|tyre|tire/i.test(o.name))gearNodes.push(o)});model.userData.gearNodes=gearNodes;
+  const gearNodes=[];model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.metalness=Math.min(.75,o.material.metalness??.35);o.material.roughness=Math.max(.28,o.material.roughness??.5)}}if(/gear|wheel|tyre|tire/i.test(o.name))gearNodes.push(o)});model.userData.gearNodes=gearNodes;createAnimatedLandingGear(model);
   const old=sim.jet,pos=old.position.clone(),rot=old.rotation.clone();sim.scene.remove(old);model.position.add(pos);model.rotation.x+=rot.x;model.rotation.y+=rot.y;model.rotation.z+=rot.z;model.userData.isRealAircraft=true;model.name="F-15 Eagle · textured CC0 model";addCockpitInterior(model);addEngineEffects(model);sim.scene.add(model);sim.jet=model;
   applyLivery(model,readLivery(),baseColor);
  });
@@ -513,7 +526,7 @@ function stepFlight(dt){
  const f=flight;if(!f.engine)f.throttle=Math.max(0,f.throttle-dt*.12);
  const k=held, key=(name)=>!!keys[name];
  // Screen Y grows downward: pulling the stick toward the pilot (positive Y) commands nose-up.
- const pitchInput=(k.pitchUp||key("w")||key("arrowup")?1:0)-(k.pitchDown||key("s")||key("arrowdown")?1:0)+joystick.y;
+ const pitchInput=pitchCommand({pullBack:!!(k.pitchUp||key("w")||key("arrowup")),pushForward:!!(k.pitchDown||key("s")||key("arrowdown")),joystickY:joystick.y});
  const rollInput=(k.rollRight||key("d")||key("arrowright")?1:0)-(k.rollLeft||key("a")||key("arrowleft")?1:0)+joystick.x;
  const yawInput=(k.yawRight||key("e")?1:0)-(k.yawLeft||key("q")?1:0);
  if(!f.autopilot){if(f.physicsMode!=="advanced"){f.pitch=THREE.MathUtils.clamp(f.pitch+pitchInput*dt*32,-35,35);f.roll=THREE.MathUtils.clamp(f.roll+rollInput*dt*55,-65,65)}f.yaw+=yawInput*dt*25}
@@ -521,7 +534,7 @@ function stepFlight(dt){
  if(sim?.jet)updateGearVisuals(sim.jet,f);
  if(f.physicsMode==="advanced"){if(key("shift"))f.throttle=Math.min(1,f.throttle+dt*.3);if(key("control"))f.throttle=Math.max(0,f.throttle-dt*.3);const previousHeading=f.heading;stepAdvancedFlight(f,dt,{pitchInput:f.autopilot?0:pitchInput,rollInput:f.autopilot?0:rollInput,yawInput:f.autopilot?0:yawInput,sim,takeoffAllowed:!!window.__skyforgeATCState?.takeoffClearance});updateMissionTracking(f,previousHeading);{const h=(f.heading-90)*Math.PI/180,ds=(f.speed/3.6)*dt*.05;f.worldX=(f.worldX||0)+Math.sin(h)*ds;f.worldZ=(f.worldZ||0)+Math.cos(h)*ds}updateRemotePilots();if(updateGroundState(dt))return;return}
  if(key("shift"))f.throttle=Math.min(1,f.throttle+dt*.3);if(key("control"))f.throttle=Math.max(0,f.throttle-dt*.3);
- const speedTarget=f.engine?f.throttle*760:0;const drag=f.airbrake?.8:1;f.speed+=(speedTarget*drag-f.speed)*dt*.22;if(f.brake&&f.alt<3)f.speed=Math.max(0,f.speed-dt*95);
+ const brakingOnGround=f.brake&&f.alt<3;if(brakingOnGround){f.throttle=0;f.speed=Math.max(0,f.speed-dt*groundBrakingRate(f.speed,{wheelBrake:true,airbrake:!!f.airbrake}))}else{const speedTarget=f.engine?f.throttle*760:0;f.speed+=(speedTarget-f.speed)*dt*.22;if(f.airbrake&&f.alt<3)f.speed=Math.max(0,f.speed-dt*groundBrakingRate(f.speed,{airbrake:true}))}
  const lift=Math.max(0,(f.speed-110)/300)*Math.max(.15,Math.cos(f.pitch*Math.PI/180));
  if(f.alt<=.01){if(f.speed<205||f.pitch<4||!window.__skyforgeATCState?.takeoffClearance)f.vertical=0;else f.vertical=Math.max(0,(f.speed-205)*.045+(f.pitch-3)*.12)}
  else f.vertical=(f.pitch/35)*Math.max(0,f.speed/90)*1.7+(lift-.7)*2.0;
