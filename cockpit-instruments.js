@@ -3,14 +3,14 @@ export function getCockpitMetrics(f={}){
  const speed=Math.max(0,Number(f.speed)||0),alt=Math.max(0,Number(f.alt)||0),heading=((Math.round(Number(f.heading)||0)%360)+360)%360;
  const vertical=Number(f.vertical)||0,fuel=Math.max(0,Math.min(100,Number(f.fuel??100))),rpm=Math.max(0,Math.min(10000,Number(f.throttle)||0)*10000);
  const atc=f.atc||{},warnings=[];
- if(fuel<20)warnings.push("FUEL LOW");
+ if(fuel<20)warnings.push("FUEL LOW");\n if(f.stallWarning)warnings.push("STALL WARNING");
  if(f.hasTakenOff&&alt<100&&!f.gear)warnings.push("LANDING GEAR UP");
  if(f.hasTakenOff&&alt<60&&vertical< -7)warnings.push("HIGH DESCENT RATE");
  if(speed>850)warnings.push("OVERSPEED");
  if(!f.engine)warnings.push("ENGINE OFF");
  if(!f.hasTakenOff&&speed>150&&!atc.takeoffClearance)warnings.push("ATC TAKE-OFF CLEARANCE REQUIRED");
  if(f.hasTakenOff&&alt<80&&!atc.landingClearance)warnings.push("LANDING CLEARANCE PENDING");
- return {speed:Math.round(speed),altitude:Math.round(alt+350),agl:Math.round(alt),heading,vertical:vertical.toFixed(1),fuel:Math.round(fuel),rpm:Math.round(rpm),mach:Number(f.mach??(speed/1225)).toFixed(2),gear:f.gear?"DOWN":"UP",flaps:Number(f.flaps)||0,engine:f.engine?"RUNNING":"OFF",warnings};
+ return {speed:Math.round(speed),altitude:Math.round(alt+(Number(f.airportElevationM)||0)),agl:Math.round(alt),heading,vertical:vertical.toFixed(1),fuel:Math.round(fuel),rpm:Math.round(rpm),mach:Number(f.mach??(speed/1225)).toFixed(2),gear:f.gear?"DOWN":"UP",flaps:Number(f.flaps)||0,engine:f.engine?"RUNNING":"OFF",warnings};
 }
 function horizon(canvas,pitch,roll){
  const ctx=canvas.getContext("2d");if(!ctx)return;
