@@ -22,7 +22,7 @@ if (THREE) {
 }
 import { stepAdvancedFlight } from "./advanced-flight.js";
 import { createFrameStepper } from "./frame-pacing.js";
-import { updateLateralPosition, classifyGroundContact, scoreTrainingHit, groundBrakingRate } from "./flight-systems.js";
+import { updateLateralPosition, classifyGroundContact, scoreTrainingHit, groundBrakingRate, pitchCommand } from "./flight-systems.js";
 
 const $ = (s, root=document) => root.querySelector(s);
 const $$ = (s, root=document) => [...root.querySelectorAll(s)];
@@ -302,7 +302,7 @@ function createScene(host,opts={}){
  scene.add(runwayGroup);
  const naturalBackdrop=addNaturalAirportBackdrop(scene,!!opts.night,quality);const airportDetails=addAirportEnvironment(scene,!!opts.night);const route=opts.route?addRouteMission(scene):null;
  const jet=makeJet(opts.jetColor||0x9eafbd);scene.add(jet);
- const targets=[];if(opts.targets){for(let i=0;i<5;i++){const target=new THREE.Mesh(new THREE.IcosahedronGeometry(1.45,1),new THREE.MeshStandardMaterial({color:0xff914f,emissive:0x8b2e0b,emissiveIntensity:.8,metalness:.2,roughness:.38}));target.position.set((i%2?1:-1)*(18+i*8),5,-65-i*28);target.userData.hit=false;target.userData.pending=false;const ring=new THREE.Mesh(new THREE.TorusGeometry(2.35,.09,8,32),new THREE.MeshBasicMaterial({color:0xffc16e,toneMapped:false}));ring.rotation.x=Math.PI/2;target.add(ring);const beacon=new THREE.PointLight(0xff7b42,1.8,16);target.add(beacon);scene.add(target);targets.push(target)}}
+ const targets=[];if(opts.targets){for(let i=0;i<5;i++){const target=new THREE.Group();target.name="SF yellow training balloon "+(i+1);const yellow=new THREE.MeshStandardMaterial({color:0xffdf24,emissive:0x8a6800,emissiveIntensity:.42,metalness:.04,roughness:.3});const knotMat=new THREE.MeshStandardMaterial({color:0xd4a91b,metalness:.18,roughness:.48});const balloon=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),yellow);balloon.scale.set(.92,1.24,.82);target.add(balloon);const knot=new THREE.Mesh(new THREE.ConeGeometry(.16,.28,10),knotMat);knot.position.y=-1.27;knot.rotation.x=Math.PI;target.add(knot);const stringCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(0,-1.4,0),new THREE.Vector3(.06,-1.75,.025),new THREE.Vector3(-.04,-2.05,0)]);const string=new THREE.Mesh(new THREE.TubeGeometry(stringCurve,8,.018,5,false),new THREE.MeshBasicMaterial({color:0xe8e1c8}));target.add(string);const ring=new THREE.Mesh(new THREE.TorusGeometry(1.55,.045,8,32),new THREE.MeshBasicMaterial({color:0xfff08a,toneMapped:false,transparent:true,opacity:.9}));ring.position.y=.05;target.add(ring);const beacon=new THREE.PointLight(0xffdf24,1.2,12);beacon.position.y=.1;target.add(beacon);target.position.set((i%2?1:-1)*(7+(i%3)*2),9+(i%3)*2,-52-i*18);target.userData.hit=false;target.userData.pending=false;target.userData.balloonMaterial=yellow;scene.add(target);targets.push(target)}}
  let controls=null;if(!opts.follow&&OrbitControls){controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.autoRotate=true;controls.autoRotateSpeed=.5}
  let w=host.clientWidth,h=host.clientHeight;const resize=()=>{w=Math.max(host.clientWidth,1);h=Math.max(host.clientHeight,1);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)};const ro=typeof ResizeObserver!=="undefined"?new ResizeObserver(resize):null;if(ro)ro.observe(host);else window.addEventListener("resize",resize);resize();
  const projectiles=[],effects=[];let disposed=false,raf,frameCallback=null,lastFrameTime=performance.now();function loop(now){if(disposed)return;raf=requestAnimationFrame(loop);const frameDt=Math.min(Math.max((now-lastFrameTime)/1000,0),.05);lastFrameTime=now;if(frameCallback)frameCallback(frameDt,now);if(disposed)return;if(controls)controls.update();renderer.render(scene,camera)}raf=requestAnimationFrame(loop);
@@ -442,7 +442,7 @@ function addTrainingImpact(target,kind){
  const ring=new THREE.Mesh(new THREE.TorusGeometry(.65,.08,7,24),new THREE.MeshBasicMaterial({color:0xffd18a,transparent:true,opacity:.9,depthWrite:false}));group.add(ring);
  const sparks=[];for(let i=0;i<8;i++){const spark=new THREE.Mesh(new THREE.SphereGeometry(.075,6,5),new THREE.MeshBasicMaterial({color:i%2?0xffb45f:0x8feeff,transparent:true,opacity:1,toneMapped:false}));spark.position.set(Math.cos(i*Math.PI/4)*.3,Math.sin(i*Math.PI/4)*.3,0);group.add(spark);sparks.push({mesh:spark,velocity:new THREE.Vector3(Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4),((i%3)-1)*.45).multiplyScalar(5)})}
  sim.scene.add(group);sim.effects.push({group,core,ring,sparks,age:0,duration:.72});
- target.userData.pending=false;target.userData.hit=true;target.material.color.set(0x64df9a);target.material.emissive.set(0x123c26);target.children.forEach(child=>{if(child.material?.color)child.material.color.set(0x65e7a3);if(child.isPointLight)child.color.set(0x65e7a3)});
+ target.userData.pending=false;target.userData.hit=true;target.traverse(child=>{if(child.isMesh&&child.material?.color){child.material.color.set(0x65e7a3);if(child.material.emissive)child.material.emissive.set(0x123c26)}if(child.isPointLight)child.color.set(0x65e7a3)});
  const award=scoreTrainingHit(flight,kind);toast((kind==="missile"?"MISSILE IMPACT":"GUN HIT")+" · TARGET "+flight.targets+"/5 · +"+award+" SCORE");renderTelemetry();
 }
 function updateTrainingVisuals(dt){
@@ -486,7 +486,7 @@ function stepFlight(dt){
  const f=flight;if(!f.engine)f.throttle=Math.max(0,f.throttle-dt*.12);
  const k=held, key=(name)=>!!keys[name];
  // Screen Y grows downward: pulling the stick toward the pilot (positive Y) commands nose-up.
- const pitchInput=(k.pitchUp||key("w")||key("arrowup")?1:0)-(k.pitchDown||key("s")||key("arrowdown")?1:0)+joystick.y;
+ const pitchInput=pitchCommand({pullBack:!!(k.pitchUp||key("w")||key("arrowup")),pushForward:!!(k.pitchDown||key("s")||key("arrowdown")),joystickY:joystick.y});
  const rollInput=(k.rollRight||key("d")||key("arrowright")?1:0)-(k.rollLeft||key("a")||key("arrowleft")?1:0)+joystick.x;
  const yawInput=(k.yawRight||key("e")?1:0)-(k.yawLeft||key("q")?1:0);
  if(!f.autopilot){if(f.physicsMode!=="advanced"){f.pitch=THREE.MathUtils.clamp(f.pitch+pitchInput*dt*32,-35,35);f.roll=THREE.MathUtils.clamp(f.roll+rollInput*dt*55,-65,65)}f.yaw+=yawInput*dt*25}
