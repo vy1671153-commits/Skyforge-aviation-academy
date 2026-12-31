@@ -1,6 +1,6 @@
 import { firebaseConfig } from "./firebase-config.js";
 const $=s=>document.querySelector(s);
-let sdk={},functionsSdk=null,app,auth,db,user=null,globalUnsub=null,boardUnsub=null,authReady=Promise.resolve(null),heartbeat=null,joined=false,lastPosePublish=0;
+let sdk={},app,auth,db,user=null,globalUnsub=null,boardUnsub=null,authReady=Promise.resolve(null),heartbeat=null,joined=false,lastPosePublish=0;
 let cloudProfile={name:"Pilot",rank:"CADET PILOT"};
 const esc=s=>String(s??"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const ready=()=>firebaseConfig.apiKey&&!firebaseConfig.apiKey.startsWith("PASTE_")&&firebaseConfig.projectId!=="YOUR_PROJECT_ID"&&firebaseConfig.appId!=="YOUR_FIREBASE_WEB_APP_ID";
