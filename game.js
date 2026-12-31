@@ -532,8 +532,8 @@ function renderFlight(){const mode=flight.mode;const label={routine:"ROUTINE FLI
 function bindHold(){ $$("[data-hold]").forEach(b=>{const k=b.dataset.hold;const on=e=>{e.preventDefault();held[k]=true;b.classList.add("held")};const off=e=>{e.preventDefault();held[k]=false;b.classList.remove("held")};b.addEventListener("pointerdown",on);["pointerup","pointercancel","pointerleave"].forEach(ev=>b.addEventListener(ev,off))})}
 function fireMultiplayerAttack(kind){
  const f=flight;if(!f||f.mode!=="multiplayer"||f.defeated)return;
- if(f.time<(f.nextCombatAt||0))return;
- f.nextCombatAt=f.time+(kind==="missile"?1.1:.22);
+ const now=Date.now();if(now<(f.nextCombatAt||0))return;
+ f.nextCombatAt=now+(kind==="missile"?1100:220);
  if(!window.__skyforgeCloudPublishAttack){toast("Multiplayer connection is not ready.");return}
  window.__skyforgeCloudPublishAttack(kind,{x:f.worldX||0,z:f.worldZ||0},f.heading);
  toast(kind==="missile"?"MISSILE LAUNCHED":"GUN BURST");
@@ -606,6 +606,57 @@ function createRemotePilotLabel(name){
  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false}));
  sprite.scale.set(5.2,1.3,1);sprite.position.set(0,3.1,0);return sprite;
 }
+function updateMultiplayerCombat(){
+ const f=flight;if(!f||f.mode!=="multiplayer")return;
+ const peers=window.__skyforgeRemotePilots||[],now=Date.now();
+ if(!f.processedAttacks)f.processedAttacks=new Set();
+ if(!f.processedResults)f.processedResults=new Set();
+ for(const peer of peers){
+  const event=peer.combatEvent;
+  if(event?.id&&!f.processedAttacks.has(event.id)){
+   f.processedAttacks.add(event.id);
+   if(!f.defeated&&now-Number(event.at||0)<5000&&now>=Number(event.at||0)){
+    const attacker={x:Number(event.origin?.x)||0,z:Number(event.origin?.z)||0,heading:Number(event.heading)||0};
+    const victim={x:Number(f.worldX)||0,z:Number(f.worldZ)||0};
+    if(isMultiplayerHit(attacker,victim)){
+     const hit=applyMultiplayerDamage(f.multiplayerHealth,event.kind);
+     f.multiplayerHealth=hit.health;
+     window.__skyforgeCloudPublishCombatState?.({health:f.multiplayerHealth,score:f.multiplayerScore||0});
+     toast("ENEMY "+String(event.kind||"WEAPON").toUpperCase()+" HIT · "+hit.damage+" DAMAGE");
+     if(hit.defeated){
+      f.defeated=true;f.engine=false;f.throttle=0;f.multiplayerScore=0;f.multiplayerRespawnAt=now+5000;
+      window.__skyforgeCloudPublishCombatResult?.(peer.id);
+      window.__skyforgeCloudPublishCombatState?.({health:0,score:0});
+      toast("AIRCRAFT DESTROYED · OPPONENT SCORES 1 · RESPAWNING");
+     }
+    }
+   }
+  }
+  const result=peer.combatResult;
+  if(result?.id&&!f.processedResults.has(result.id)){
+   f.processedResults.add(result.id);
+   if(result.winnerUid===window.__skyforgeCloudUid&&now-Number(result.at||0)<10000){
+    f.multiplayerScore=multiplayerScoreAfterResult(f.multiplayerScore,"win");
+    window.__skyforgeCloudPublishCombatState?.({health:f.multiplayerHealth,score:f.multiplayerScore});
+    toast("KILL CONFIRMED · SCORE "+f.multiplayerScore);
+   }
+  }
+ }
+ if(f.defeated&&now>=(f.multiplayerRespawnAt||Infinity)){
+  const spawn=f.multiplayerSpawn||multiplayerSpawn(window.__skyforgeCloudUid||"guest");
+  f.worldX=f.airportOriginX+spawn.x;f.worldZ=f.airportOriginZ+spawn.z;f.alt=1200;f.speed=420;f.vertical=0;f.pitch=0;f.roll=0;f.engine=true;f.throttle=.78;f.gear=false;f.flaps=0;f.multiplayerHealth=100;f.defeated=false;f.phase="AIRBORNE";
+  window.__skyforgeCloudPublishCombatState?.({health:100,score:f.multiplayerScore||0});
+  toast("AIRCRAFT RESPAWNED · HEALTH RESTORED");
+ }
+}
+function renderMultiplayerHUD(){
+ const f=flight;if(!f||f.mode!=="multiplayer")return;
+ const health=Math.max(0,Math.min(100,Number(f.multiplayerHealth??100)));
+ const value=$("#sfMpHealth");if(value)value.textContent=health+"%";
+ const bar=$("#sfMpHealthBar");if(bar){bar.style.width=health+"%";bar.style.background=health>55?"#57d69a":health>25?"#f0bf55":"#ed6262"}
+ const score=$("#sfMpScore");if(score)score.textContent=String(f.multiplayerScore||0);
+ const opponents=$("#sfMpOpponents");if(opponents){const peers=(window.__skyforgeRemotePilots||[]);opponents.innerHTML=peers.length?peers.map(p=>'<div style="margin-top:5px;border-top:1px solid #34505f;padding-top:5px">'+String(p.displayName||"Pilot").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+' · HP <b>'+Math.max(0,Math.min(100,Number(p.health??100)))+'%</b> · SCORE <b>'+Math.max(0,Number(p.score)||0)+'</b></div>').join(""):"Waiting for opponents…"}
+}
 function updateRemotePilots(dt=1/60){
  if(!sim?.scene)return;
  if(!sim.remotePilots)sim.remotePilots=new Map();
@@ -629,6 +680,7 @@ function updateRemotePilots(dt=1/60){
   aircraft.rotation.y=yaw+delta*blend;aircraft.rotation.z=0;
   aircraft.userData.nameLabel.visible=flight?.cameraMode!=="cockpit";
  }
+ updateMultiplayerCombat();
  for(const [id,aircraft] of sim.remotePilots){
   if(!active.has(id)){sim.scene.remove(aircraft);aircraft.traverse?.(node=>{node.geometry?.dispose?.();if(node.material){for(const value of Object.values(node.material))value?.isTexture&&value.dispose?.();node.material.dispose?.()}});sim.remotePilots.delete(id)}
  }
@@ -641,7 +693,7 @@ function runFlightLoop(){cancelAnimationFrame(simRAF);if(!sim?.setFrameCallback)
   if(sim.naturalBackdrop){sim.naturalBackdrop.position.z+=groundTravel*.35;if(sim.naturalBackdrop.position.z>140)sim.naturalBackdrop.position.z-=360}
  }
  if(sim.route&&flight.mode==="route"){for(const gate of sim.route.markers){if(gate.visible){gate.position.z+=flight.speed*dt*.035;if(gate.position.z>7){gate.visible=false;sim.route.passed++;flight.score+=150;toast("Navigation gate "+sim.route.passed+"/3 passed · +150 score")}}}sim.route.destination.position.z+=flight.speed*dt*.035}
- if(flight.mode==="airstrike"&&(keys[" "]||held.practiceGun)&&flight.time>=(flight.nextGunAt||0)){fireTrainingAmmo("gun");flight.nextGunAt=flight.time+.14}updateTrainingVisuals(dt);updateEngineEffects();updateFlightCamera(dt);updateRemotePilots(dt);window.__skyforgeCloudPublishPose?.({x:flight.worldX||0,y:2+(flight.alt||0)*.003,z:flight.worldZ||0,heading:flight.heading,speed:flight.speed,altitude:flight.alt,aircraftIndex:state.selected});renderTelemetry();});}
+ if(flight.mode==="airstrike"&&(keys[" "]||held.practiceGun)&&flight.time>=(flight.nextGunAt||0)){fireTrainingAmmo("gun");flight.nextGunAt=flight.time+.14}updateTrainingVisuals(dt);updateEngineEffects();updateFlightCamera(dt);updateRemotePilots(dt);window.__skyforgeCloudPublishPose?.({x:flight.worldX||0,y:2+(flight.alt||0)*.003,z:flight.worldZ||0,heading:flight.heading,speed:flight.speed,altitude:flight.alt,aircraftIndex:state.selected,health:flight.multiplayerHealth??100,score:flight.multiplayerScore||0});renderTelemetry();});}
 function updateMissionTracking(f,previousHeading){
  f.maxAltitude=Math.max(Number(f.maxAltitude)||0,Number(f.alt)||0);
  f.maxBank=Math.max(Number(f.maxBank)||0,Math.abs(Number(f.roll)||0));
@@ -704,7 +756,7 @@ function crashFlight(reason){
  if(!flight||flight.crashed)return;const f=flight;f.crashed=true;f.paused=true;cancelAnimationFrame(simRAF);const mode=f.mode;disposeScenes();flight=null;keys={};held={};joystick={x:0,y:0};
  screen('<div class="screen" style="text-align:center;padding-top:8vh"><div class="eyebrow" style="justify-content:center;color:var(--red)">FLIGHT SAFETY SYSTEM / CRASH REPORT</div><div style="font-size:76px;color:var(--red);margin:18px">⚠</div><h2>AIRCRAFT <em>CRASHED.</em></h2><p class="muted" style="max-width:620px;margin:18px auto">'+reason+'. The sortie was terminated. No flight-completion reward has been issued.</p><div class="grid three-col" style="max-width:700px;margin:24px auto"><div class="panel"><div class="panel-title">AIRSPEED AT IMPACT</div><h3>'+Math.round(f.speed)+' KM/H</h3></div><div class="panel"><div class="panel-title">LANDING GEAR</div><h3>'+(f.gear?"DOWN":"UP")+'</h3></div><div class="panel"><div class="panel-title">RUNWAY OFFSET</div><h3>'+Math.abs(f.lateralOffset||0).toFixed(1)+' M</h3></div></div><div class="btn-row" style="justify-content:center">'+button("RETRY SORTIE","fly:"+mode,"btn")+' '+button("RETURN TO HANGAR","home","btn ghost")+'</div></div>');
 }
-function renderTelemetry(){const f=flight;if(!f)return;if(window.__skyforgeATCState)window.__skyforgeATCState.airborne=f.alt>15;const set=(id,v)=>{const e=$("#"+id);if(e)e.textContent=v};set("combatScore",Math.round(f.score).toLocaleString());set("combatTargets",f.targets+"/5");const units=state.settings.units;const altitudeM=f.alt+(flight.airportElevationM||0);const alt=units==="imperial"?Math.round(altitudeM*3.28084):Math.round(altitudeM);const agl=units==="imperial"?Math.round(f.alt*3.28084):Math.round(f.alt);const speed=units==="imperial"?Math.round(f.speed*.539957):Math.round(f.speed);set("hudAlt",alt.toLocaleString());set("hudAgl",agl.toLocaleString());set("hudSpeed",speed);set("hudHeading",String(Math.round(f.heading)).padStart(3,"0"));set("hudMach",(f.physicsMode==="advanced"?(f.mach||0):(f.speed/1225)).toFixed(2));set("hudVS",f.vertical.toFixed(1));set("gForce",(f.physicsMode==="advanced"?(f.gForce||1):(1+Math.abs(f.pitch)*.012)).toFixed(1)+" G");set("aoa",Math.round(f.physicsMode==="advanced"?(f.aoa||0):(f.pitch+f.trim))+"°");set("rpm",Math.round(f.throttle*10000));set("fuel",Math.round(f.fuel)+"%");set("gearState",(f.gear?"DOWN":"UP")+" / "+f.flaps);set("status",!f.engine?"OFF":f.speed<100?"TAXI":"AIRBORNE");set("throttleText",Math.round(f.throttle*100)+"%");set("hudThrottle",Math.round(f.throttle*100));set("pitchVal",Math.round(f.pitch)+"°");set("rollVal",Math.round(f.roll)+"°");const windLabel=$(".instrument-row .mini-instrument:nth-child(3) b");if(windLabel)windLabel.textContent=f.physicsMode==="advanced"?(f.weather.toUpperCase()+" "+Math.round(f.windSpeed||0)+" M/S"):"CALM";const banner=$("#missionBanner");if(banner){if(f.mode==="routine")banner.textContent=!f.hasTakenOff?"TAKE-OFF / INCREASE THROTTLE, BUILD SPEED AND CLIMB":f.phase==="LANDING"?"LANDING / ALIGN WITH RUNWAY, LOWER SPEED AND STOP":"ROUTE / FLY THE CIRCUIT AND RETURN TO BASE";if(f.mode==="night")banner.textContent=!f.hasTakenOff?"NIGHT OPS / TAXI AND TAKE OFF USING RUNWAY LIGHTS":f.phase==="LANDING"?"NIGHT OPS / ALIGN WITH ILLUMINATED RUNWAY AND LAND":"NIGHT OPS / FOLLOW INSTRUMENTS AND RUNWAY LIGHTS";if(f.mode==="airstrike")banner.textContent=!f.hasTakenOff?"ARCADE TRAINING / TAKE OFF TO BEGIN":f.targets<5?"ARCADE TRAINING / TAGGED DRONES "+f.targets+"/5 · THEN RETURN TO BASE":"TARGETS COMPLETE / RETURN TO BASE AND LAND";if(f.mode==="route")banner.textContent=!f.hasTakenOff?"ROUTE DEPARTURE / TAKE OFF AND FOLLOW THE LIGHTED GATES":f.phase==="LANDING"?"DESTINATION AIRPORT / LINE UP AND LAND":"NAVIGATION ROUTE / GATES "+(sim?.route?.passed||0)+"/3 · CONTINUE TO DESTINATION"}}
+function renderTelemetry(){const f=flight;if(!f)return;if(window.__skyforgeATCState)window.__skyforgeATCState.airborne=f.alt>15;const set=(id,v)=>{const e=$("#"+id);if(e)e.textContent=v};set("combatScore",Math.round(f.score).toLocaleString());set("combatTargets",f.targets+"/5");renderMultiplayerHUD();const units=state.settings.units;const altitudeM=f.alt+(flight.airportElevationM||0);const alt=units==="imperial"?Math.round(altitudeM*3.28084):Math.round(altitudeM);const agl=units==="imperial"?Math.round(f.alt*3.28084):Math.round(f.alt);const speed=units==="imperial"?Math.round(f.speed*.539957):Math.round(f.speed);set("hudAlt",alt.toLocaleString());set("hudAgl",agl.toLocaleString());set("hudSpeed",speed);set("hudHeading",String(Math.round(f.heading)).padStart(3,"0"));set("hudMach",(f.physicsMode==="advanced"?(f.mach||0):(f.speed/1225)).toFixed(2));set("hudVS",f.vertical.toFixed(1));set("gForce",(f.physicsMode==="advanced"?(f.gForce||1):(1+Math.abs(f.pitch)*.012)).toFixed(1)+" G");set("aoa",Math.round(f.physicsMode==="advanced"?(f.aoa||0):(f.pitch+f.trim))+"°");set("rpm",Math.round(f.throttle*10000));set("fuel",Math.round(f.fuel)+"%");set("gearState",(f.gear?"DOWN":"UP")+" / "+f.flaps);set("status",!f.engine?"OFF":f.speed<100?"TAXI":"AIRBORNE");set("throttleText",Math.round(f.throttle*100)+"%");set("hudThrottle",Math.round(f.throttle*100));set("pitchVal",Math.round(f.pitch)+"°");set("rollVal",Math.round(f.roll)+"°");const windLabel=$(".instrument-row .mini-instrument:nth-child(3) b");if(windLabel)windLabel.textContent=f.physicsMode==="advanced"?(f.weather.toUpperCase()+" "+Math.round(f.windSpeed||0)+" M/S"):"CALM";const banner=$("#missionBanner");if(banner){if(f.mode==="routine")banner.textContent=!f.hasTakenOff?"TAKE-OFF / INCREASE THROTTLE, BUILD SPEED AND CLIMB":f.phase==="LANDING"?"LANDING / ALIGN WITH RUNWAY, LOWER SPEED AND STOP":"ROUTE / FLY THE CIRCUIT AND RETURN TO BASE";if(f.mode==="night")banner.textContent=!f.hasTakenOff?"NIGHT OPS / TAXI AND TAKE OFF USING RUNWAY LIGHTS":f.phase==="LANDING"?"NIGHT OPS / ALIGN WITH ILLUMINATED RUNWAY AND LAND":"NIGHT OPS / FOLLOW INSTRUMENTS AND RUNWAY LIGHTS";if(f.mode==="airstrike")banner.textContent=!f.hasTakenOff?"ARCADE TRAINING / TAKE OFF TO BEGIN":f.targets<5?"ARCADE TRAINING / TAGGED DRONES "+f.targets+"/5 · THEN RETURN TO BASE":"TARGETS COMPLETE / RETURN TO BASE AND LAND";if(f.mode==="route")banner.textContent=!f.hasTakenOff?"ROUTE DEPARTURE / TAKE OFF AND FOLLOW THE LIGHTED GATES":f.phase==="LANDING"?"DESTINATION AIRPORT / LINE UP AND LAND":"NAVIGATION ROUTE / GATES "+(sim?.route?.passed||0)+"/3 · CONTINUE TO DESTINATION";if(f.mode==="multiplayer")banner.textContent=f.defeated?"AIRCRAFT DESTROYED · RESPAWN IN PROGRESS":"GLOBAL COMBAT / SPACE GUN · R MISSILE · TRACK OPPONENTS"}}
 function pauseFlight(){if(!flight)return;flight.paused=!flight.paused;if(flight.paused){const el=document.createElement("div");el.id="pauseModal";el.className="modal-backdrop";el.innerHTML='<div class="modal"><div class="eyebrow">SORTIE SUSPENDED</div><h2>FLIGHT <em>PAUSED.</em></h2><p>Your current local flight state is held while paused.</p><div class="btn-row">'+button("RESUME FLIGHT","resume","btn")+' '+button("END SORTIE","exitFlight","btn ghost")+'</div></div>';document.body.appendChild(el)}else $("#pauseModal")?.remove()}
 function finishFlight(){if(!flight||flight.landed)return;flight.landed=true;flight.paused=true;cancelAnimationFrame(simRAF);const f=flight,objectiveLabel=f.mode==="route"?"NAV GATES PASSED":"DRONES TAGGED",objectiveValue=f.mode==="route"?(sim?.route?.passed||0)+"/3":f.targets+"/5";const missionId=localStorage.getItem("skyforge-active-mission"),mission=MISSIONS.find(m=>m.id===missionId),missionResult=mission?assessMission(missionId,{...f,atc:window.__skyforgeATCState||{}}):null,missionBonus=missionResult?.complete?1000:0;const missionChecklist=mission?mission.objectives.map((label,i)=>'<li>'+(missionResult?.objectives?.[i]?.complete?'✓ ':'○ ')+label+'</li>').join(''):'';const landingBonus=f.gear?350:0,modeBonus=f.mode==="airstrike"?f.targets*250:0;const score=Math.round(f.score+landingBonus+modeBonus+(f.alt<15?300:0)+missionBonus);const rating=score>1800?"A":score>900?"B":score>400?"C":"D";state.completedFlights++;state.bestScore=Math.max(state.bestScore,score);localStorage.removeItem("skyforge-active-mission");addReward(Math.max(100,Math.round(score/5)),Math.max(30,Math.round(score/12)));disposeScenes();flight=null;screen('<div class="screen" style="text-align:center;padding-top:7vh"><div class="eyebrow" style="justify-content:center">SORTIE REPORT / FLIGHT COMPLETE</div><div style="font:110px Barlow Condensed;color:var(--gold);margin:10px">'+rating+'</div><h2>'+(mission?(missionResult?.complete?'MISSION COMPLETE.':'SORTIE COMPLETE.'):'SORTIE COMPLETE.')+'</h2><p class="muted">Your flight has been recorded in your local pilot log.</p>'+(mission?'<section class="panel" style="max-width:650px;margin:18px auto;text-align:left"><div class="panel-title">SPECIAL SCENARIO / '+mission.title.toUpperCase()+'</div><h3>'+(missionResult?.complete?'OBJECTIVES COMPLETED · +1,000 BONUS':'SORTIE RECORDED · OBJECTIVES NOT ALL MET')+'</h3><p class="muted">'+missionChecklist+'</ol></p></section>':'')+'<div class="grid three-col" style="max-width:700px;margin:25px auto"><div class="panel"><div class="panel-title">FLIGHT SCORE</div><h3>'+score+'</h3></div><div class="panel"><div class="panel-title">'+objectiveLabel+'</div><h3>'+objectiveValue+'</h3></div><div class="panel"><div class="panel-title">REWARD</div><h3 style="color:var(--gold)">+'+Math.max(100,Math.round(score/5))+' CR</h3></div></div><p class="muted">Landing gear '+(f.gear?"down":"up")+' · Fuel remaining '+Math.round(f.fuel)+'%</p>'+button("RETURN TO HANGAR","home","btn")+'</div>')}
 function exitFlight(){cancelAnimationFrame(simRAF);disposeScenes();flight=null;$("#pauseModal")?.remove();missions()}
