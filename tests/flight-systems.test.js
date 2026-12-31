@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { updateLateralPosition, classifyGroundContact, scoreTrainingHit, projectileProgress } from "../flight-systems.js";
+
+test("runway-aligned aircraft keeps its centreline offset",()=>{
+ const f={speed:180,heading:90,lateralOffset:0};
+ assert.equal(updateLateralPosition(f,1),0);
+});
+test("cross-track motion accumulates lateral runway displacement",()=>{
+ const f={groundSpeed:180,groundTrack:100,lateralOffset:0};
+ const offset=updateLateralPosition(f,1);
+ assert.ok(offset>0);
+ assert.ok(offset<10);
+});
+test("touchdown with gear retracted is classified as a crash",()=>{
+ assert.equal(classifyGroundContact({hasTakenOff:true,alt:0,gear:false,lateralOffset:0}),"gear-up");
+});
+test("touchdown outside the runway is classified as a crash",()=>{
+ assert.equal(classifyGroundContact({hasTakenOff:true,alt:0,gear:true,lateralOffset:6.6}),"off-runway");
+});
+test("safe touchdown requires takeoff history, gear down and runway contact",()=>{
+ assert.equal(classifyGroundContact({hasTakenOff:true,alt:0,gear:true,lateralOffset:6.5}),"runway");
+ assert.equal(classifyGroundContact({hasTakenOff:false,alt:0,gear:false,lateralOffset:90}),"airborne");
+ assert.equal(classifyGroundContact({hasTakenOff:true,alt:1,gear:false,lateralOffset:0}),"airborne");
+});
+test("confirmed target impact awards the configured mission score",()=>{
+ const f={targets:0,score:0};
+ assert.equal(scoreTrainingHit(f,"gun"),100);
+ assert.equal(scoreTrainingHit(f,"missile"),250);
+ assert.deepEqual(f,{targets:2,score:350});
+});
+test("projectile progress is clamped between launch and impact",()=>{
+ assert.equal(projectileProgress(0,1),0);
+ assert.equal(projectileProgress(.5,1),.5);
+ assert.equal(projectileProgress(2,1),1);
+});

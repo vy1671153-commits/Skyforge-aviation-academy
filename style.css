@@ -54,3 +54,7 @@
 /* Cockpit is framed as a forward-looking pilot view, not an external chase shot. */
 @media(max-width:900px){.sf-jet-photo{height:125px!important}}
 @media(max-width:580px){.sf-jet-photo{height:112px!important}.sf-jet-photo-caption{font-size:6px}}
+
+/* Airstrike mission score HUD */
+.sf-combat-score{border-color:rgba(255,184,102,.65);box-shadow:0 0 16px rgba(255,139,55,.12)}
+.sf-combat-score>span{color:#ffbd77!important}.sf-combat-score>b{color:#fff0d7!important;font-size:25px!important}.sf-combat-score small b{display:inline;color:#ffcb8d;font:inherit}
